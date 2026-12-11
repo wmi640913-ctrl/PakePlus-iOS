@@ -39,6 +39,22 @@ workflows:
           cp -R "$APP_PATH" build/ipa/Payload/Calculator.app
           (cd build/ipa && /usr/bin/zip -qry ../Calculator.ipa Payload)
           test -s build/Calculator.ipa
+          for file in index.html styles.css calculator.js redirects.js; do
+            /usr/bin/unzip -p build/Calculator.ipa "Payload/Calculator.app/public/$file" | cmp "$file" -
+          done
+          printf 'Source commit: %s\n' "$(git rev-parse HEAD)"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist"
+          /usr/bin/unzip -p build/Calculator.ipa Payload/Calculator.app/Info.plist > build/ipa-info.plist
+          test "$(/usr/libexec/PlistBuddy -c 'Print :UIStatusBarStyle' build/ipa-info.plist)" = UIStatusBarStyleLightContent
+          test "$(/usr/libexec/PlistBuddy -c 'Print :UIViewControllerBasedStatusBarAppearance' build/ipa-info.plist)" = true
+          test "$(/usr/libexec/PlistBuddy -c 'Print :UIStatusBarHidden' build/ipa-info.plist)" = false
+          /usr/bin/unzip -p build/Calculator.ipa Payload/Calculator.app/capacitor.config.json | node -e '
+            const config = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            if (config.plugins?.SystemBars?.style !== "DARK" || config.ios?.backgroundColor !== "#000000" ||
+                config.ios?.contentInset !== "never" || config.server?.url) {
+              throw new Error("Unexpected status bar or WebView configuration in Calculator.ipa");
+            }
+          '
           /usr/bin/zip -qry build/Calculator-ios-project.zip ios capacitor.config.ts package.json package-lock.json scripts assets codemagic.yaml README-IOS.md
     artifacts:
       - build/Calculator.ipa

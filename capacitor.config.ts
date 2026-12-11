@@ -9,6 +9,11 @@ const config: CapacitorConfig = {
     backgroundColor: '#000000',
     contentInset: 'never',
     preferredContentMode: 'mobile'
+  },
+  plugins: {
+    SystemBars: {
+      style: 'DARK'
+    }
   }
 };
 

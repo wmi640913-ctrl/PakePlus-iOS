@@ -35,13 +35,13 @@ if (!html.includes('background:#000000') || !html.includes("sha256-tV/9fCBQ5oyw1
 if (!css.includes('grid-template-rows: repeat(5, var(--button-size))') || !css.includes('align-content: end')) {
   throw new Error('The keypad must keep its five button sized rows compact against the safe bottom edge.');
 }
-if (!css.includes('calc(var(--safe-bottom)') || !css.includes('grid-template-rows: clamp(2.8rem, 7cqh, 4rem) minmax(0, 1fr) auto')) {
-  throw new Error('The layout must reserve safe-area bottom space and let the keypad size itself.');
+if (!css.includes('calc(var(--safe-bottom)') || !css.includes('--keypad-height: calc(100cqh') || !css.includes('--keypad-width: 100cqw')) {
+  throw new Error('The keypad must use the safe-area-padded calculator width and height.');
 }
 for (const event of ["'pageshow'", "'visibilitychange'", "'resize'"]) {
   if (!js.includes(event)) throw new Error(`Viewport relayout handler is missing for ${event}.`);
 }
-if (!js.includes('visualViewport') || !js.includes('updateButtonSize')) throw new Error('Viewport and keypad size recalculation is missing.');
+if (!js.includes('visualViewport') || !js.includes('--app-height')) throw new Error('Visible viewport measurement is missing.');
 
 if (!fs.existsSync(projectPath)) {
   if (process.argv.includes('--require-project')) {

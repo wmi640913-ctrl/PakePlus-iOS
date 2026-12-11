@@ -1,0 +1,36 @@
+name: Calculator iOS IPA
+
+on:
+  push:
+    branches: [calculator-ios-fix]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build and verify unsigned Calculator IPA
+        shell: bash
+        run: |
+          ruby -ryaml -e '
+            workflow = YAML.safe_load(File.read("codemagic.yaml")).fetch("workflows").fetch("calculator-ios-unsigned")
+            ENV.update(workflow.fetch("environment").fetch("vars"))
+            workflow.fetch("scripts").each do |step|
+              puts step.fetch("name")
+              $stdout.flush
+              abort "Build step failed" unless system("bash", "-euo", "pipefail", "-c", step.fetch("script"))
+            end
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Calculator-iOS
+          path: build/Calculator.ipa
+          if-no-files-found: error

@@ -10,7 +10,9 @@
 
   function logLayout(reason) {
     if (!layoutDebug) return;
-    const calculatorRect = document.querySelector('.calculator').getBoundingClientRect();
+    const calculator = document.querySelector('.calculator');
+    const calculatorRect = calculator.getBoundingClientRect();
+    const calculatorStyle = getComputedStyle(calculator);
     const keypadRect = keypadEl.getBoundingClientRect();
     const viewport = window.visualViewport;
     const visibleLeft = viewport?.offsetLeft || 0;
@@ -34,6 +36,10 @@
       keypad: { x: Math.round(keypadRect.x), y: Math.round(keypadRect.y), width: Math.round(keypadRect.width), height: Math.round(keypadRect.height) },
       safeTop: getComputedStyle(document.documentElement).getPropertyValue('--safe-top').trim(),
       safeBottom: getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom').trim(),
+      paddingTop: calculatorStyle.paddingTop,
+      paddingBottom: calculatorStyle.paddingBottom,
+      visibleBottom,
+      lastKeyBottom: keypadEl.lastElementChild.getBoundingClientRect().bottom,
       appHeight: getComputedStyle(document.documentElement).getPropertyValue('--app-height').trim(),
       allKeysInsideViewport: keys.length === 20 && keys.every(key => key.insideViewport),
       keys
@@ -42,52 +48,27 @@
 
   let layoutFrame = 0;
   function updateViewportSize() {
-    const height = Math.round(window.visualViewport?.height || window.innerHeight);
-    const width = Math.round(window.visualViewport?.width || window.innerWidth);
+    const viewport = window.visualViewport;
+    const height = viewport?.height || window.innerHeight;
+    const width = viewport?.width || window.innerWidth;
     const root = document.documentElement;
+    root.style.setProperty('--app-top', `${viewport?.offsetTop || 0}px`);
+    root.style.setProperty('--app-left', `${viewport?.offsetLeft || 0}px`);
     if (height > 0) {
       root.style.setProperty('--app-height', `${height}px`);
       root.style.setProperty('--app-width-cap', `${height * 0.58}px`);
     }
     if (width > 0) root.style.setProperty('--app-width', `${width}px`);
   }
-  function updateButtonSize() {
-    const calculator = document.querySelector('.calculator');
-    if (!calculator || !keypadEl) return;
-    const styles = getComputedStyle(calculator);
-    const padTop = parseFloat(styles.paddingTop) || 0;
-    const padBottom = parseFloat(styles.paddingBottom) || 0;
-    const padLeft = parseFloat(styles.paddingLeft) || 0;
-    const padRight = parseFloat(styles.paddingRight) || 0;
-    const innerHeight = calculator.clientHeight - padTop - padBottom;
-    const innerWidth = calculator.clientWidth - padLeft - padRight;
-    const topControls = document.querySelector('.top-controls');
-    const display = document.querySelector('.display');
-    const topH = topControls ? topControls.getBoundingClientRect().height : 0;
-    const displayH = display ? display.getBoundingClientRect().height : 0;
-    const gap = parseFloat(getComputedStyle(keypadEl).gap) || 0;
-    const isLandscapePhone = window.matchMedia('(orientation: landscape) and (max-height: 40rem) and (max-width: 60rem)').matches;
-    const availableHeight = isLandscapePhone
-      ? Math.max(0, innerHeight - gap)
-      : Math.max(0, innerHeight - topH - displayH);
-    const availableWidth = keypadEl.clientWidth || innerWidth;
-    const byHeight = (availableHeight - (gap * 4)) / 5;
-    const byWidth = (availableWidth - (gap * 3)) / 4;
-    const maxSize = isLandscapePhone ? 96 : 132;
-    const minSize = isLandscapePhone ? 34 : 44;
-    const buttonSize = Math.max(minSize, Math.min(maxSize, byHeight, byWidth));
-    document.documentElement.style.setProperty('--button-size', `${Math.floor(buttonSize)}px`);
-  }
   function scheduleLayout(reason = 'layout') {
     if (layoutFrame) cancelAnimationFrame(layoutFrame);
     updateViewportSize();
-    updateButtonSize();
+    render();
     // WebKit can publish the restored viewport one frame after pageshow/visibilitychange.
     layoutFrame = requestAnimationFrame(() => {
       layoutFrame = requestAnimationFrame(() => {
         layoutFrame = 0;
         updateViewportSize();
-        updateButtonSize();
         render();
         logLayout(reason);
       });
@@ -118,8 +99,8 @@
   function render() {
     const shown = display.replace('.', ',');
     resultEl.textContent = shown;
-    const available = Math.max(120, document.querySelector('.display').clientWidth - 8);
-    resultEl.style.fontSize = `${Math.max(30, Math.min(76, available / (Math.max(1, shown.length) * 0.57)))}px`;
+    const available = Math.max(8, resultEl.clientWidth - 4);
+    resultEl.style.setProperty('--result-fit', `${available / (Math.max(1, shown.length) * 0.57)}px`);
     expressionEl.textContent = expression.replaceAll('.', ',');
     document.querySelectorAll('[data-op]').forEach(b => b.classList.toggle('selected', !waiting && b.dataset.op === pending));
   }
@@ -229,10 +210,11 @@
     if (document.visibilityState === 'visible') scheduleLayout('visibilitychange:visible');
     else logLayout('visibilitychange:hidden');
   });
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => scheduleLayout('visualViewport.resize'));
-  if (window.ResizeObserver) new window.ResizeObserver(() => scheduleLayout('keypad.ResizeObserver')).observe(keypadEl);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => scheduleLayout('visualViewport.resize'));
+    window.visualViewport.addEventListener('scroll', () => scheduleLayout('visualViewport.scroll'));
+  }
   updateViewportSize();
-  updateButtonSize();
   render(); renderHistory(); renderMemory();
   logLayout('initial');
 })();
