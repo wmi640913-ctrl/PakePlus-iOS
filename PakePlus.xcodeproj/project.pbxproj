@@ -16,6 +16,10 @@
 			membershipExceptions = (
 				Info.plist,
 				"Preview Content/Preview Assets.xcassets",
+calculator.js,
+index.html,
+redirects.js,
+styles.css,
 			);
 			target = E43DF9142D9808470092BCB3 /* PakePlus */;
 		};
