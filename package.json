@@ -1,30 +1,21 @@
 {
-    "name": "pakeplus-ios",
-    "private": true,
-    "version": "1.0.0",
-    "type": "module",
-    "scripts": {
-        "pp:worker": "node ./scripts/ppworker.cjs",
-        "restore": "git restore .",
-        "icon": "appicon app-icon.png --output-path ./PakePlus/Assets.xcassets/AppIcon.appiconset",
-        "merge:main": "git checkout main && git merge web3 && git push",
-        "build:ipa": "make package FINALPACKAGE=1 PACKAGE_FORMAT=ipa"
-    },
-    "keywords": [
-        "pakeplus",
-        "pakeplus-android"
-    ],
-    "author": "1024小神",
-    "license": "ISC",
-    "dependencies": {
-        "commander": "^13.1.0",
-        "fs-extra": "^11.3.0",
-        "plist": "^3.1.0",
-        "sharp": "^0.34.1"
-    },
-    "pnpm": {
-        "onlyBuiltDependencies": [
-            "sharp"
-        ]
-    }
+  "name": "calculator-ios-webview",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Capacitor iOS wrapper for the existing Calculator website",
+  "scripts": {
+    "prepare:web": "node scripts/prepare-web.js",
+    "prepare:ios": "npm run prepare:web && node scripts/ensure-ios.js && node scripts/generate-splash.js && npx cap sync ios && npx @capacitor/assets generate --ios",
+    "verify:ios": "node scripts/verify-ios-config.js"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8.6.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.0",
+    "@capacitor/cli": "^8.6.2",
+    "@capacitor/ios": "^8.6.2",
+    "pngjs": "^7.0.0",
+    "typescript": "^5.9.3"
+  }
 }
