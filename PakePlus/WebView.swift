@@ -42,10 +42,13 @@ struct WebView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: webConfiguration)
         webView.uiDelegate = context.coordinator
         webView.navigationDelegate = context.coordinator
-        // transparent background
-        webView.isOpaque = false
-        webView.backgroundColor = .clear
-        webView.scrollView.backgroundColor = .clear
+        webView.backgroundColor = .black
+        webView.scrollView.backgroundColor = .black
+        webView.underPageBackgroundColor = .black
+        if webUrl.host == "www.pakeplus.com" {
+            // The local calculator handles the safe-area insets in CSS.
+            webView.scrollView.contentInsetAdjustmentBehavior = .never
+        }
         // JS bridge: blob download
         webView.configuration.userContentController.add(context.coordinator, name: "blobDownload")
 
@@ -69,10 +72,12 @@ struct WebView: UIViewRepresentable {
 
         // disable double tap zoom
         let script = """
-            var meta = document.createElement('meta');
-            meta.name = 'viewport';
-            meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
-            document.head.appendChild(meta);
+            if (!document.querySelector('meta[name="viewport"]')) {
+                const meta = document.createElement('meta');
+                meta.name = 'viewport';
+                meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
+                document.head.appendChild(meta);
+            }
         """
         let scriptInjection = WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
         webView.configuration.userContentController.addUserScript(scriptInjection)

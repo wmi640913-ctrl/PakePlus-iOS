@@ -9,18 +9,14 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --app-height: 100vh;
+  --app-height: 100dvh;
   --app-width: 100vw;
   --app-width-cap: 58vh;
-  --key-gap: clamp(0.2rem, 1cqh, 0.55rem);
-  --button-size: 1px;
+  --app-top: 0px;
+  --app-left: 0px;
 }
-html, body { width: 100%; height: 100%; min-height: 100%; margin: 0; overflow: hidden; background: #000000; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #000000; }
 body {
-  width: 100vw;
-  width: 100dvw;
-  height: 100vh;
-  height: 100svh;
-  height: 100dvh;
   position: relative;
   display: block;
   -webkit-tap-highlight-color: transparent;
@@ -32,37 +28,45 @@ button { color: inherit; font: inherit; border: 0; cursor: pointer; touch-action
   width: min(var(--app-width), var(--app-width-cap));
   width: min(var(--app-width), var(--app-width-cap), env(viewport-segment-width 0 0, var(--app-width)));
   height: 100vh;
-  height: 100svh;
   height: min(var(--app-height), env(viewport-segment-height 0 0, var(--app-height)));
-  position: fixed;
-  inset-block-start: 0;
-  inset-inline-start: 50%;
+  height: min(100dvh, var(--app-height), env(viewport-segment-height 0 0, var(--app-height)));
+  position: absolute;
+  inset-block-start: var(--app-top);
+  inset-inline-start: calc(var(--app-left) + var(--app-width) / 2);
   transform: translateX(-50%);
   display: grid;
-  grid-template-rows: clamp(2.8rem, 7cqh, 4rem) clamp(3.25rem, 12cqh, 8rem) minmax(0, 1fr);
-  padding: max(0.75rem, var(--safe-top)) max(0.75rem, var(--safe-right)) max(0.75rem, var(--safe-bottom)) max(0.75rem, var(--safe-left));
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: max(0.75rem, var(--safe-top)) max(0.75rem, var(--safe-right)) max(0.75rem, calc(var(--safe-bottom) + 0.35rem)) max(0.75rem, var(--safe-left));
   background: #000000;
   overflow: hidden;
   container-type: size;
 }
 .top-controls { grid-row: 1; min-block-size: 0; display: flex; align-items: center; justify-content: space-between; }
 .round-control {
-  inline-size: clamp(2.65rem, 7cqh, 3.5rem);
-  block-size: clamp(2.65rem, 7cqh, 3.5rem);
+  inline-size: var(--controls-size);
+  block-size: var(--controls-size);
   border-radius: 50%; display: grid; place-items: center; background: #1c1c1e; color: #fff;
 }
 .round-control svg { inline-size: 52%; block-size: 52%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .round-control { border: 1px solid #29292b; }
 .round-control:active { filter: brightness(.82); }
-.display { grid-row: 2; min-block-size: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; padding: 0 2px clamp(.25rem, 1cqh, .5rem); overflow: hidden; }
+.top-controls, .keypad {
+  --controls-size: clamp(2.65rem, 7cqh, 3.5rem);
+}
+.display { grid-row: 2; min-block-size: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; padding: 0 2px clamp(.15rem, 1cqh, .4rem); overflow: hidden; }
 .expression { flex: 0 0 auto; min-block-size: 1.5em; color: #8e8e93; text-align: right; font-size: clamp(.95rem, 2.7vmin, 1.25rem); line-height: 1.4; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.result { inline-size: 100%; color: #fff; text-align: right; font-size: clamp(2rem, 12vw, 5rem); line-height: 1.04; font-weight: 300; letter-spacing: -.035em; overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.result { inline-size: 100%; color: #fff; text-align: right; font-size: min(var(--result-fit, 4.75rem), clamp(1.5rem, 11cqh, 4.75rem)); line-height: 1.04; font-weight: 300; letter-spacing: -.035em; overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .keypad {
+  /* Container units measure the calculator's content box after safe-area padding. */
+  --key-gap: clamp(2px, min(1cqh, 2cqw), 9px);
+  --keypad-height: calc(100cqh - var(--controls-size) - clamp(3.25rem, calc(12cqh + 2rem), 7rem));
+  --keypad-width: 100cqw;
+  --button-size: max(0px, min(132px, calc((var(--keypad-height) - 4 * var(--key-gap)) / 5), calc((var(--keypad-width) - 3 * var(--key-gap)) / 4)));
   grid-row: 3;
   inline-size: 100%;
-  block-size: 100%;
   min-inline-size: 0;
   min-block-size: 0;
+  align-self: end;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-template-rows: repeat(5, var(--button-size));
@@ -73,13 +77,13 @@ button { color: inherit; font: inherit; border: 0; cursor: pointer; touch-action
 }
 .keypad button {
   width: var(--button-size); height: var(--button-size);
-  min-width: var(--button-size); min-height: var(--button-size);
-  max-width: var(--button-size); max-height: var(--button-size);
-  flex: 0 0 var(--button-size); aspect-ratio: 1 / 1;
+  min-width: 0; min-height: 0;
+  max-width: 100%; max-height: 100%;
+  flex: 0 0 auto; aspect-ratio: 1 / 1;
   justify-self: center; align-self: center;
   border-radius: 50%; background: #333333; color: #FFFFFF;
   appearance: none; -webkit-appearance: none; padding: 0; margin: 0;
-  font-size: clamp(1.45rem, 8vmin, 3rem); font-weight: 400; line-height: 1; text-align: center;
+  font-size: clamp(1.25rem, calc(var(--button-size) * 0.42), 2.5rem); font-weight: 400; line-height: 1; text-align: center;
   position: relative; display: flex; align-items: center; justify-content: center;
   transition: filter .08s ease, background-color .08s ease;
 }
@@ -92,8 +96,8 @@ button { color: inherit; font: inherit; border: 0; cursor: pointer; touch-action
 }
 .keypad .operator > .key-label { transform: translateY(-0.16em); }
 .keypad button:active { filter: brightness(.82); }
-.keypad .function { background: #636366; font-size: clamp(1.25rem, 7.5vmin, 2.3rem); }
-.keypad .operator { background: #FF9500; font-size: clamp(2.2rem, 13vmin, 4rem); font-weight: 300; }
+.keypad .function { background: #636366; font-size: clamp(1.1rem, calc(var(--button-size) * 0.36), 1.9rem); }
+.keypad .operator { background: #FF9500; font-size: clamp(1.8rem, calc(var(--button-size) * 0.58), 3.1rem); font-weight: 300; }
 .keypad .operator.selected { background: #FFFFFF; color: #FF9500; }
 .keypad .equals { background: #FF9500; }
 .keypad .backspace-icon { inline-size: 48%; block-size: 48%; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -124,18 +128,22 @@ button { color: inherit; font: inherit; border: 0; cursor: pointer; touch-action
 /* In landscape, keep the 4 by 5 keypad intact and place the display beside it. */
 @media (orientation: landscape) and (max-height: 40rem) and (max-width: 60rem) {
   .calculator {
-    width: var(--app-width); height: var(--app-height);
-    inset-inline-start: 0; transform: none;
-    display: grid;
+    width: var(--app-width);
+    inset-inline-start: var(--app-left); transform: none;
+    --column-gap: clamp(.5rem, 2vw, 1.25rem);
     grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr);
-    grid-template-rows: clamp(2.7rem, 12dvh, 4rem) minmax(0, 1fr);
-    column-gap: clamp(.5rem, 2vw, 1.25rem);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: var(--column-gap);
     padding-inline: max(.75rem, var(--safe-left)) max(.75rem, var(--safe-right));
   }
   .top-controls { grid-column: 1; grid-row: 1; }
-  .display { grid-column: 1; grid-row: 2; padding-block-end: max(.5rem, var(--safe-bottom)); }
-  .keypad { grid-column: 2; grid-row: 1 / span 2; inline-size: 100%; block-size: 100%; gap: clamp(.25rem, 1.8vmin, .7rem); }
-  .result { font-size: clamp(1.75rem, 10cqh, 4rem); }
+  .display { grid-column: 1; grid-row: 2; }
+  .keypad {
+    --keypad-height: 100cqh;
+    --keypad-width: calc((100cqw - var(--column-gap)) * .61);
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
   .history-panel, .tools-panel { inset-block-start: max(3.5rem, calc(var(--safe-top) + 2.7rem)); }
 }
 @media (horizontal-viewport-segments: 2) {

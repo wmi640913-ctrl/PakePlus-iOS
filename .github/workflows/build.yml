@@ -2,9 +2,8 @@ name: Build IPA
 
 on:
     workflow_dispatch:
-    # push:
-    #     branches:
-    #         - main
+    push:
+        branches: [calculator-pakeplus-fix]
 
 permissions:
     contents: write
@@ -36,6 +35,9 @@ jobs:
             - name: Init Project Config
               run: |
                   pnpm install --no-frozen-lockfile
+                  for file in index.html styles.css calculator.js redirects.js; do
+                    cp "$file" "scripts/www/$file"
+                  done
                   pnpm pp:worker
 
             - name: Set unique app version
@@ -54,22 +56,37 @@ jobs:
             - name: Build for Release
               run: |
                   xcodebuild -project PakePlus.xcodeproj -scheme PakePlus -configuration Release -sdk iphoneos \
+                    -derivedDataPath build/ios \
                     CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
                     MARKETING_VERSION="1.0.$GITHUB_RUN_NUMBER" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
 
             - name: Package IPA
               run: |
-                  APP_PATH=$(find ~/Library/Developer/Xcode/DerivedData -type d -name "PakePlus.app" | grep Release-iphoneos | head -n 1)
+                  set -euo pipefail
+                  APP_PATH=build/ios/Build/Products/Release-iphoneos/PakePlus.app
                   echo "APP_PATH is $APP_PATH"
                   mkdir -p Payload
                   cp -R "$APP_PATH" Payload/
                   NAME="${{ env.NAME }}"
                   VERSION="${{ env.VERSION }}"
-                  ISHTML="${{ env.ISHTML }}"
-                  $ISHTML && cp -R ./Scripts/www/* ./Payload/PakePlus.app/
                   zip -r "$NAME-$VERSION.ipa" Payload
+                  for file in index.html styles.css calculator.js redirects.js; do
+                    unzip -p "$NAME-$VERSION.ipa" "Payload/PakePlus.app/$file" | cmp "$file" -
+                  done
+                  unzip -p "$NAME-$VERSION.ipa" Payload/PakePlus.app/Info.plist > ipa-info.plist
+                  test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' ipa-info.plist)" = com.jisuanqi.pakeplus.ios
+                  test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' ipa-info.plist)" = "$GITHUB_RUN_NUMBER"
+                  test "$(/usr/libexec/PlistBuddy -c 'Print :WEBURL' ipa-info.plist)" = https://www.pakeplus.com/
+                  test "$(/usr/libexec/PlistBuddy -c 'Print :UIUserInterfaceStyle' ipa-info.plist)" = Dark
+                  test "$(/usr/libexec/PlistBuddy -c 'Print :UIStatusBarStyle' ipa-info.plist)" = UIStatusBarStyleLightContent
                   mkdir -p export
                   mv "$NAME-$VERSION.ipa" export/
+
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: Calculator-PakePlus-IPA
+                  path: export/*.ipa
+                  if-no-files-found: error
 
             - name: Publish IPA
               uses: softprops/action-gh-release@v1

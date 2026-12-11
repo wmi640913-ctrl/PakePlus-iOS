@@ -10,13 +10,20 @@
 
   function logLayout(reason) {
     if (!layoutDebug) return;
-    const calculatorRect = document.querySelector('.calculator').getBoundingClientRect();
+    const calculator = document.querySelector('.calculator');
+    const calculatorRect = calculator.getBoundingClientRect();
+    const calculatorStyle = getComputedStyle(calculator);
     const keypadRect = keypadEl.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const visibleLeft = viewport?.offsetLeft || 0;
+    const visibleTop = viewport?.offsetTop || 0;
+    const visibleRight = visibleLeft + (viewport?.width || window.innerWidth);
+    const visibleBottom = visibleTop + (viewport?.height || window.innerHeight);
     const keys = [...keypadEl.querySelectorAll('button')].map((button, index) => {
       const rect = button.getBoundingClientRect();
       return { index: index + 1, key: button.getAttribute('aria-label') || button.textContent.trim(),
         x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height),
-        insideViewport: rect.left >= 0 && rect.right <= window.innerWidth && rect.top >= 0 && rect.bottom <= window.innerHeight };
+        insideViewport: rect.left >= visibleLeft && rect.right <= visibleRight && rect.top >= visibleTop && rect.bottom <= visibleBottom };
     });
     console.debug('[calculator layout]', {
       reason,
@@ -24,9 +31,16 @@
       innerHeight: window.innerHeight,
       visualViewportWidth: Math.round(window.visualViewport?.width || 0),
       visualViewportHeight: Math.round(window.visualViewport?.height || 0),
+      visualViewportOffsetTop: Math.round(visibleTop),
       calculator: { x: Math.round(calculatorRect.x), y: Math.round(calculatorRect.y), width: Math.round(calculatorRect.width), height: Math.round(calculatorRect.height) },
       keypad: { x: Math.round(keypadRect.x), y: Math.round(keypadRect.y), width: Math.round(keypadRect.width), height: Math.round(keypadRect.height) },
+      safeTop: getComputedStyle(document.documentElement).getPropertyValue('--safe-top').trim(),
       safeBottom: getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom').trim(),
+      paddingTop: calculatorStyle.paddingTop,
+      paddingBottom: calculatorStyle.paddingBottom,
+      visibleBottom,
+      lastKeyBottom: keypadEl.lastElementChild.getBoundingClientRect().bottom,
+      appHeight: getComputedStyle(document.documentElement).getPropertyValue('--app-height').trim(),
       allKeysInsideViewport: keys.length === 20 && keys.every(key => key.insideViewport),
       keys
     });
@@ -34,9 +48,12 @@
 
   let layoutFrame = 0;
   function updateViewportSize() {
-    const height = Math.round(window.visualViewport?.height || window.innerHeight);
-    const width = Math.round(window.visualViewport?.width || window.innerWidth);
+    const viewport = window.visualViewport;
+    const height = viewport?.height || window.innerHeight;
+    const width = viewport?.width || window.innerWidth;
     const root = document.documentElement;
+    root.style.setProperty('--app-top', `${viewport?.offsetTop || 0}px`);
+    root.style.setProperty('--app-left', `${viewport?.offsetLeft || 0}px`);
     if (height > 0) {
       root.style.setProperty('--app-height', `${height}px`);
       root.style.setProperty('--app-width-cap', `${height * 0.58}px`);
@@ -46,27 +63,16 @@
   function scheduleLayout(reason = 'layout') {
     if (layoutFrame) cancelAnimationFrame(layoutFrame);
     updateViewportSize();
+    render();
     // WebKit can publish the restored viewport one frame after pageshow/visibilitychange.
     layoutFrame = requestAnimationFrame(() => {
       layoutFrame = requestAnimationFrame(() => {
         layoutFrame = 0;
         updateViewportSize();
-        updateButtonSize();
         render();
         logLayout(reason);
       });
     });
-  }
-
-  function updateButtonSize() {
-    const rect = keypadEl.getBoundingClientRect();
-    const style = window.getComputedStyle(keypadEl);
-    const columnGap = parseFloat(style.columnGap) || 0;
-    const rowGap = parseFloat(style.rowGap) || 0;
-    const widthLimit = (rect.width - columnGap * 3) / 4;
-    const heightLimit = (rect.height - rowGap * 4) / 5;
-    const size = Math.max(1, Math.floor(Math.min(widthLimit, heightLimit) * 100) / 100);
-    keypadEl.style.setProperty('--button-size', `${size}px`);
   }
 
   function calculate(a,b,op) {
@@ -93,8 +99,8 @@
   function render() {
     const shown = display.replace('.', ',');
     resultEl.textContent = shown;
-    const available = Math.max(120, document.querySelector('.display').clientWidth - 8);
-    resultEl.style.fontSize = `${Math.max(30, Math.min(76, available / (Math.max(1, shown.length) * 0.57)))}px`;
+    const available = Math.max(8, resultEl.clientWidth - 4);
+    resultEl.style.setProperty('--result-fit', `${available / (Math.max(1, shown.length) * 0.57)}px`);
     expressionEl.textContent = expression.replaceAll('.', ',');
     document.querySelectorAll('[data-op]').forEach(b => b.classList.toggle('selected', !waiting && b.dataset.op === pending));
   }
@@ -204,10 +210,11 @@
     if (document.visibilityState === 'visible') scheduleLayout('visibilitychange:visible');
     else logLayout('visibilitychange:hidden');
   });
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => scheduleLayout('visualViewport.resize'));
-  if (window.ResizeObserver) new window.ResizeObserver(() => scheduleLayout('keypad.ResizeObserver')).observe(keypadEl);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => scheduleLayout('visualViewport.resize'));
+    window.visualViewport.addEventListener('scroll', () => scheduleLayout('visualViewport.scroll'));
+  }
   updateViewportSize();
-  updateButtonSize();
   render(); renderHistory(); renderMemory();
   logLayout('initial');
 })();

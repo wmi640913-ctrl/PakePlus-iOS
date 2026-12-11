@@ -29,5 +29,7 @@
 	<string>https://www.pakeplus.com/</string>
 	<key>CFBundleDisplayName</key>
 	<string>PakePlus</string>
+	<key>UIUserInterfaceStyle</key>
+	<string>Dark</string>
 </dict>
 </plist>

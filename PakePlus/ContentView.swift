@@ -22,6 +22,7 @@ struct ContentView: View {
     var body: some View {
         // BottomMenuView()
         ZStack {
+            Color.black.ignoresSafeArea()
             // webview
             WebView(
                 webUrl: URL(string: webUrl)!,
@@ -43,6 +44,7 @@ struct ContentView: View {
             }
         }
         .statusBarHidden(fullScreen)
+        .preferredColorScheme(.dark)
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = screenOn
         }
