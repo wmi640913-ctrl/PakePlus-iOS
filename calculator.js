@@ -3,25 +3,57 @@
   const expressionEl = document.getElementById('expression');
   const keypadEl = document.querySelector('.keypad');
   const memoryButtons = [...document.querySelectorAll('[data-memory]')];
+  const layoutDebug = new URLSearchParams(window.location.search).has('layoutDebug');
   let display = '0', stored = null, pending = null, waiting = false, expression = '', justEvaluated = false;
   let operands = [], operators = [];
   let memory = [], history = [];
 
-  let layoutFrame = 0;
-  function updateViewportHeight() {
-    const height = window.visualViewport?.height || window.innerHeight;
-    if (height > 0) document.documentElement.style.setProperty('--app-height', `${height}px`);
+  function logLayout(reason) {
+    if (!layoutDebug) return;
+    const calculatorRect = document.querySelector('.calculator').getBoundingClientRect();
+    const keypadRect = keypadEl.getBoundingClientRect();
+    const keys = [...keypadEl.querySelectorAll('button')].map((button, index) => {
+      const rect = button.getBoundingClientRect();
+      return { index: index + 1, key: button.getAttribute('aria-label') || button.textContent.trim(),
+        x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height),
+        insideViewport: rect.left >= 0 && rect.right <= window.innerWidth && rect.top >= 0 && rect.bottom <= window.innerHeight };
+    });
+    console.debug('[calculator layout]', {
+      reason,
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      visualViewportWidth: Math.round(window.visualViewport?.width || 0),
+      visualViewportHeight: Math.round(window.visualViewport?.height || 0),
+      calculator: { x: Math.round(calculatorRect.x), y: Math.round(calculatorRect.y), width: Math.round(calculatorRect.width), height: Math.round(calculatorRect.height) },
+      keypad: { x: Math.round(keypadRect.x), y: Math.round(keypadRect.y), width: Math.round(keypadRect.width), height: Math.round(keypadRect.height) },
+      safeBottom: getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom').trim(),
+      allKeysInsideViewport: keys.length === 20 && keys.every(key => key.insideViewport),
+      keys
+    });
   }
-  function scheduleLayout() {
+
+  let layoutFrame = 0;
+  function updateViewportSize() {
+    const height = Math.round(window.visualViewport?.height || window.innerHeight);
+    const width = Math.round(window.visualViewport?.width || window.innerWidth);
+    const root = document.documentElement;
+    if (height > 0) {
+      root.style.setProperty('--app-height', `${height}px`);
+      root.style.setProperty('--app-width-cap', `${height * 0.58}px`);
+    }
+    if (width > 0) root.style.setProperty('--app-width', `${width}px`);
+  }
+  function scheduleLayout(reason = 'layout') {
     if (layoutFrame) cancelAnimationFrame(layoutFrame);
-    updateViewportHeight();
+    updateViewportSize();
     // WebKit can publish the restored viewport one frame after pageshow/visibilitychange.
     layoutFrame = requestAnimationFrame(() => {
       layoutFrame = requestAnimationFrame(() => {
         layoutFrame = 0;
-        updateViewportHeight();
+        updateViewportSize();
         updateButtonSize();
         render();
+        logLayout(reason);
       });
     });
   }
@@ -164,15 +196,18 @@
     else if (e.key==='*') chooseOperator('\u00d7'); else if (e.key==='/') {e.preventDefault();chooseOperator('\u00f7');}
     else if (e.key==='%') unary('percent');
   });
-  window.addEventListener('resize', scheduleLayout);
-  window.addEventListener('orientationchange', scheduleLayout);
-  window.addEventListener('pageshow', scheduleLayout);
+  window.addEventListener('resize', () => scheduleLayout('resize'));
+  window.addEventListener('orientationchange', () => scheduleLayout('orientationchange'));
+  window.addEventListener('pageshow', () => scheduleLayout('pageshow'));
+  window.addEventListener('pagehide', () => logLayout('pagehide'));
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') scheduleLayout();
+    if (document.visibilityState === 'visible') scheduleLayout('visibilitychange:visible');
+    else logLayout('visibilitychange:hidden');
   });
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleLayout);
-  if (window.ResizeObserver) new window.ResizeObserver(scheduleLayout).observe(keypadEl);
-  updateViewportHeight();
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => scheduleLayout('visualViewport.resize'));
+  if (window.ResizeObserver) new window.ResizeObserver(() => scheduleLayout('keypad.ResizeObserver')).observe(keypadEl);
+  updateViewportSize();
   updateButtonSize();
   render(); renderHistory(); renderMemory();
+  logLayout('initial');
 })();

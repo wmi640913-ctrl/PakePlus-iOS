@@ -9,7 +9,9 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --app-height: 100vh;
-  --key-gap: clamp(0.25rem, 2.1vmin, 0.75rem);
+  --app-width: 100vw;
+  --app-width-cap: 58vh;
+  --key-gap: clamp(0.25rem, 1.2cqh, 0.65rem);
   --button-size: 1px;
 }
 html, body { width: 100%; height: 100%; min-height: 100%; margin: 0; overflow: hidden; background: #000000; }
@@ -27,8 +29,8 @@ body {
 }
 button { color: inherit; font: inherit; border: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
 .calculator {
-  width: min(100vw, 58vh);
-  width: min(100dvw, 58dvh, env(viewport-segment-width 0 0, 100dvw));
+  width: min(var(--app-width), var(--app-width-cap));
+  width: min(var(--app-width), var(--app-width-cap), env(viewport-segment-width 0 0, var(--app-width)));
   height: 100vh;
   height: 100svh;
   height: min(var(--app-height), env(viewport-segment-height 0 0, var(--app-height)));
@@ -52,7 +54,7 @@ button { color: inherit; font: inherit; border: 0; cursor: pointer; touch-action
 .round-control svg { inline-size: 52%; block-size: 52%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .round-control { border: 1px solid #29292b; }
 .round-control:active { filter: brightness(.82); }
-.display { grid-row: 2; min-block-size: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; padding: 0 2px clamp(.4rem, 2dvh, 1rem); overflow: hidden; }
+.display { grid-row: 2; min-block-size: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; padding: 0 2px clamp(.4rem, 2cqh, 1rem); overflow: hidden; }
 .expression { flex: 0 0 auto; min-block-size: 1.5em; color: #8e8e93; text-align: right; font-size: clamp(.95rem, 2.7vmin, 1.25rem); line-height: 1.4; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .result { inline-size: 100%; color: #fff; text-align: right; font-size: clamp(2rem, 12vw, 5rem); line-height: 1.04; font-weight: 300; letter-spacing: -.035em; overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .keypad {
@@ -63,7 +65,8 @@ button { color: inherit; font: inherit; border: 0; cursor: pointer; touch-action
   min-block-size: 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(5, var(--button-size));
+  align-content: end;
   justify-items: center;
   align-items: center;
   gap: var(--key-gap);
@@ -121,7 +124,7 @@ button { color: inherit; font: inherit; border: 0; cursor: pointer; touch-action
 /* In landscape, keep the 4 by 5 keypad intact and place the display beside it. */
 @media (orientation: landscape) and (max-height: 40rem) and (max-width: 60rem) {
   .calculator {
-    width: 100dvw; height: var(--app-height);
+    width: var(--app-width); height: var(--app-height);
     inset-inline-start: 0; transform: none;
     display: grid;
     grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr);

@@ -4,8 +4,10 @@ const config: CapacitorConfig = {
   appId: 'com.jisuanqi.webapp',
   appName: 'Calculator',
   webDir: 'www',
+  backgroundColor: '#000000',
   ios: {
-    contentInset: 'automatic',
+    backgroundColor: '#000000',
+    contentInset: 'never',
     preferredContentMode: 'mobile'
   }
 };

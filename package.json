@@ -5,7 +5,7 @@
   "description": "Capacitor iOS wrapper for the existing Calculator website",
   "scripts": {
     "prepare:web": "node scripts/prepare-web.js",
-    "prepare:ios": "npm run prepare:web && node scripts/ensure-ios.js && npx cap sync ios && npx @capacitor/assets generate --ios",
+    "prepare:ios": "npm run prepare:web && node scripts/ensure-ios.js && node scripts/generate-splash.js && npx cap sync ios && npx @capacitor/assets generate --ios",
     "verify:ios": "node scripts/verify-ios-config.js"
   },
   "dependencies": {
