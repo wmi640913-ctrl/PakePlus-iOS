@@ -38,6 +38,12 @@ jobs:
                   pnpm install --no-frozen-lockfile
                   pnpm pp:worker
 
+            - name: Set unique app version
+              run: |
+                  VERSION="1.0.$GITHUB_RUN_NUMBER"
+                  echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+                  echo "Building IPA version $VERSION"
+
             - name: Generate AppIcon
               run: |
                   echo "Installing appicon tool..."
@@ -48,7 +54,8 @@ jobs:
             - name: Build for Release
               run: |
                   xcodebuild -project PakePlus.xcodeproj -scheme PakePlus -configuration Release -sdk iphoneos \
-                    CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+                    CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+                    MARKETING_VERSION="1.0.$GITHUB_RUN_NUMBER" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
 
             - name: Package IPA
               run: |
@@ -59,16 +66,16 @@ jobs:
                   NAME="${{ env.NAME }}"
                   VERSION="${{ env.VERSION }}"
                   ISHTML="${{ env.ISHTML }}"
-                  ${ISHTML} && cp -R ./Scripts/www/* ./Payload/PakePlus.app/
-                  zip -r ${NAME}-${VERSION}.ipa Payload
+                  $ISHTML && cp -R ./Scripts/www/* ./Payload/PakePlus.app/
+                  zip -r "$NAME-$VERSION.ipa" Payload
                   mkdir -p export
-                  mv ${NAME}-${VERSION}.ipa export/
+                  mv "$NAME-$VERSION.ipa" export/
 
             - name: Publish IPA
               uses: softprops/action-gh-release@v1
               with:
                   files: export/${{ env.NAME }}-${{ env.VERSION }}.ipa
-                  tag_name: '${{ env.NAME }}'
+                  tag_name: '${{ env.NAME }}-v${{ env.VERSION }}'
                   name: '${{ env.NAME }} v${{ env.VERSION }}'
                   body: '${{ env.PUBBODY }}'
                   draft: false
