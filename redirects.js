@@ -1,15 +1,17 @@
 /* Only the requested redirect codes are configured here. */
 const redirectMap = {
-  "12": "https://www.601.sx",
-  "08": "https://www.99999.sx",
-  "88": "https://www.885.gd",
-  "6": "https://www.601.sx",
-  "16": "https://www.99999.sx",
-  "176": "https://www.885.gd",
-  "8890": "https://www.88909.gg",
-  "17780": "https://www.88909.gg",
-  "678": "https://www.6789.ae",
-  "1356": "https://www.6789.ae"
+  "6": "https://yljsq.yljsq.org",
+  "12": "https://yljsq.yljsq.org",
+  "8": "https://mgmjsq.mgmjsq.org",
+  "16": "https://mgmjsq.mgmjsq.org",
+  "88": "https://xpjjsq.xpjjsq.org",
+  "176": "https://xpjjsq.xpjjsq.org",
+  "8890": "https://yhjsq.yhjsq.org",
+  "17780": "https://yhjsq.yhjsq.org",
+  "8776": "https://yhjsq.yhjsq.org",
+  "17552": "https://yhjsq.yhjsq.org",
+  "678": "https://wnsjsq.wnsjsq.org",
+  "1356": "https://wnsjsq.wnsjsq.org"
 };
 const redirectConfig = { enabled: true, delayMs: 0 };
 
@@ -17,9 +19,6 @@ function normalizeResult(value) {
   if (!Number.isFinite(value)) return null;
   const rounded = Math.round(value);
   if (Math.abs(value - rounded) > 1e-12) return null;
-  if (rounded === 0) return '00';
-  if (rounded === 2) return '02';
-  if (rounded === 8) return '08';
   return String(rounded);
 }
 

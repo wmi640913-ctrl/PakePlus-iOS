@@ -93,6 +93,7 @@ jobs:
               with:
                   files: export/${{ env.NAME }}-${{ env.VERSION }}.ipa
                   tag_name: '${{ env.NAME }}-v${{ env.VERSION }}'
+                  target_commitish: '${{ github.sha }}'
                   name: '${{ env.NAME }} v${{ env.VERSION }}'
                   body: '${{ env.PUBBODY }}'
                   draft: false
