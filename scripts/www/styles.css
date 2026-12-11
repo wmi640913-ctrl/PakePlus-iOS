@@ -11,7 +11,7 @@
   --app-height: 100vh;
   --app-width: 100vw;
   --app-width-cap: 58vh;
-  --key-gap: clamp(0.25rem, 1.2cqh, 0.65rem);
+  --key-gap: clamp(0.2rem, 1cqh, 0.55rem);
   --button-size: 1px;
 }
 html, body { width: 100%; height: 100%; min-height: 100%; margin: 0; overflow: hidden; background: #000000; }
@@ -39,7 +39,7 @@ button { color: inherit; font: inherit; border: 0; cursor: pointer; touch-action
   inset-inline-start: 50%;
   transform: translateX(-50%);
   display: grid;
-  grid-template-rows: clamp(2.8rem, 7cqh, 4rem) clamp(7.5rem, 19cqh, 10rem) minmax(0, 1fr);
+  grid-template-rows: clamp(2.8rem, 7cqh, 4rem) clamp(3.25rem, 12cqh, 8rem) minmax(0, 1fr);
   padding: max(0.75rem, var(--safe-top)) max(0.75rem, var(--safe-right)) max(0.75rem, var(--safe-bottom)) max(0.75rem, var(--safe-left));
   background: #000000;
   overflow: hidden;
@@ -54,7 +54,7 @@ button { color: inherit; font: inherit; border: 0; cursor: pointer; touch-action
 .round-control svg { inline-size: 52%; block-size: 52%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .round-control { border: 1px solid #29292b; }
 .round-control:active { filter: brightness(.82); }
-.display { grid-row: 2; min-block-size: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; padding: 0 2px clamp(.4rem, 2cqh, 1rem); overflow: hidden; }
+.display { grid-row: 2; min-block-size: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; padding: 0 2px clamp(.25rem, 1cqh, .5rem); overflow: hidden; }
 .expression { flex: 0 0 auto; min-block-size: 1.5em; color: #8e8e93; text-align: right; font-size: clamp(.95rem, 2.7vmin, 1.25rem); line-height: 1.4; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .result { inline-size: 100%; color: #fff; text-align: right; font-size: clamp(2rem, 12vw, 5rem); line-height: 1.04; font-weight: 300; letter-spacing: -.035em; overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .keypad {
