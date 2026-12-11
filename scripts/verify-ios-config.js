@@ -35,6 +35,9 @@ if (!html.includes('background:#000000') || !html.includes("sha256-tV/9fCBQ5oyw1
 if (!css.includes('grid-template-rows: repeat(5, var(--button-size))') || !css.includes('align-content: end')) {
   throw new Error('The keypad must keep its five button sized rows compact against the safe bottom edge.');
 }
+if (!css.includes('calc(var(--safe-bottom)') || !css.includes('grid-template-rows: clamp(2.8rem, 7cqh, 4rem) minmax(0, 1fr) auto')) {
+  throw new Error('The layout must reserve safe-area bottom space and let the keypad size itself.');
+}
 for (const event of ["'pageshow'", "'visibilitychange'", "'resize'"]) {
   if (!js.includes(event)) throw new Error(`Viewport relayout handler is missing for ${event}.`);
 }
