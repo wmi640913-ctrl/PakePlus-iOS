@@ -1,0 +1,61 @@
+﻿<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-tV/9fCBQ5oyw17Fx78Tm57R4lVE+bzoZOYrs7w5GnT4='; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <style>html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#000000}</style>
+  <title>Calculator</title>
+  <link rel="stylesheet" href="styles.css?v=round-keys-3">
+</head>
+<body>
+  <main class="calculator" aria-label="Calculator">
+    <header class="top-controls">
+      <button class="round-control history-button" aria-label="History" title="History">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.49-6.01L3.5 8.5M3.5 4.5v4h4M12 7v5l3.4 2"/></svg>
+      </button>
+      <button class="round-control tools-button" aria-label="Calculator tools" title="Calculator">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8 7h8M8 11h2M14 11h2M8 15h2M14 15h2M8 18h2M14 18h2"/></svg>
+      </button>
+    </header>
+
+    <section class="display" aria-live="polite" aria-atomic="true">
+      <div class="expression" id="expression"></div>
+      <div class="result" id="result">0</div>
+    </section>
+
+    <section class="keypad" aria-label="Calculator keypad">
+      <button class="function" data-action="backspace" aria-label="Backspace" title="Backspace"><svg class="backspace-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M18 7h21a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H18L5 24 18 7Z"/><path d="m23 18 12 12m0-12L23 30"/></svg></button>
+      <button class="function" data-action="clear"><span class="key-label">AC</span></button>
+      <button class="function" data-action="percent"><span class="key-label">%</span></button>
+      <button class="operator" data-op="&#247;"><span class="key-label">&#247;</span></button>
+      <button data-digit="7"><span class="key-label">7</span></button><button data-digit="8"><span class="key-label">8</span></button><button data-digit="9"><span class="key-label">9</span></button><button class="operator" data-op="&#215;"><span class="key-label">&#215;</span></button>
+      <button data-digit="4"><span class="key-label">4</span></button><button data-digit="5"><span class="key-label">5</span></button><button data-digit="6"><span class="key-label">6</span></button><button class="operator" data-op="&#8722;"><span class="key-label">&#8722;</span></button>
+      <button data-digit="1"><span class="key-label">1</span></button><button data-digit="2"><span class="key-label">2</span></button><button data-digit="3"><span class="key-label">3</span></button><button class="operator" data-op="+"><span class="key-label">+</span></button>
+      <button data-action="sign"><span class="key-label">+/&#8722;</span></button><button data-digit="0"><span class="key-label">0</span></button><button data-action="decimal"><span class="key-label">,</span></button><button class="operator equals" data-action="equals"><span class="key-label">=</span></button>
+    </section>
+
+    <aside class="history-panel" hidden aria-label="History">
+      <div class="panel-heading">History <button class="clear-history">Clear</button><button class="close-panel" aria-label="Close">&#215;</button></div>
+      <div class="history-list"></div>
+    </aside>
+    <aside class="tools-panel" hidden aria-label="Calculator tools">
+      <div class="panel-heading">Calculator <button class="close-panel" aria-label="Close">&#215;</button></div>
+      <div class="extra-keys">
+        <button data-extra="reciprocal">1/x</button><button data-extra="square">x&#178;</button><button data-extra="sqrt">&#8730;x</button>
+      </div>
+      <div class="panel-heading memory-heading">Memory <button class="memory-toggle" data-memory="toggle">M&#8964;</button></div>
+      <div class="memory-keys">
+        <button data-memory="mc" disabled>MC</button><button data-memory="mr" disabled>MR</button><button data-memory="mplus">M+</button><button data-memory="mminus">M&#8722;</button><button data-memory="ms">MS</button>
+      </div>
+      <div class="memory-list" hidden></div>
+    </aside>
+  </main>
+  <script src="./calculator.js?v=round-keys-2"></script>
+  <script src="./redirects.js?v=round-keys-2"></script>
+</body>
+</html>
