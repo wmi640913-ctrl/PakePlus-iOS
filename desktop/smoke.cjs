@@ -2,17 +2,16 @@ const assert = require('node:assert/strict');
 const { _electron: electron } = require('playwright');
 
 async function assertKeypad(page) {
-  const measurement = await page.locator('.keypad button').evaluateAll(keys => ({
-    count: keys.length,
-    fits: keys.every(key => {
+  // Native resizing can report the new viewport before the compositor and visual viewport catch up.
+  await page.waitForFunction(() => {
+    const keys = Array.from(document.querySelectorAll('.keypad button'));
+    return keys.length === 20 && document.documentElement.scrollHeight <= innerHeight && keys.every(key => {
       const rect = key.getBoundingClientRect();
       return rect.width > 0 && Math.abs(rect.width - rect.height) < 1 &&
         rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight &&
         document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.closest('button') === key;
-    }),
-    scrolls: document.documentElement.scrollHeight > innerHeight
-  }));
-  assert.deepEqual(measurement, { count: 20, fits: true, scrolls: false });
+    });
+  }, undefined, { timeout: 10000 });
 }
 
 async function main() {

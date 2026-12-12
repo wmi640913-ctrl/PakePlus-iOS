@@ -53,15 +53,19 @@ jobs:
           $process = Start-Process -FilePath $installers[0].FullName -ArgumentList "/S /D=$destination" -WindowStyle Hidden -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "Installer exited with $($process.ExitCode)" }
           npm --prefix desktop run test:package -- (Join-Path $destination 'Calculator.exe')
-      - name: Mount and test macOS package
+      - name: Install and test macOS package
         if: runner.os == 'macOS'
         timeout-minutes: 5
         shell: bash
         run: |
           mount_point=$(mktemp -d)
           hdiutil attach desktop/dist/macos/*.dmg -readonly -nobrowse -mountpoint "$mount_point"
-          trap 'hdiutil detach "$mount_point"' EXIT
-          npm --prefix desktop run test:package -- "$mount_point/Calculator.app/Contents/MacOS/Calculator"
+          trap 'hdiutil detach "$mount_point" || true' EXIT
+          install_dir=$(mktemp -d)
+          ditto "$mount_point/Calculator.app" "$install_dir/Calculator.app"
+          hdiutil detach "$mount_point"
+          trap - EXIT
+          npm --prefix desktop run test:package -- "$install_dir/Calculator.app/Contents/MacOS/Calculator"
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:
