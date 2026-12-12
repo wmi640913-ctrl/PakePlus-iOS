@@ -87,7 +87,9 @@ jobs:
             fi
             echo 'MAC_EXPECT_DEVELOPER_ID=true' >> "$GITHUB_ENV"
           else
+            unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD
             export APPLE_SIGNING_IDENTITY=-
+            echo 'Apple signing secrets absent: using ad hoc signing.' >> "$GITHUB_STEP_SUMMARY"
           fi
           npm --prefix desktop run build:light -- --target ${{ matrix.target }} --bundles dmg
       - name: Notarize and staple macOS disk image
