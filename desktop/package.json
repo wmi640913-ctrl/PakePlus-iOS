@@ -9,8 +9,10 @@
   "scripts": {
     "prepare:web": "node ../scripts/prepare-web.js --desktop",
     "start": "npm run prepare:web && electron .",
-    "build:win": "npm run prepare:web && electron-builder --win --x64 --publish never",
-    "build:mac": "npm run prepare:web && electron-builder --mac --publish never",
+    "build:win": "npm run prepare:web && electron-builder --win --x64 --publish never --config.directories.output=dist/windows",
+    "postbuild:win": "node copy-local-installer.cjs windows .exe",
+    "build:mac": "npm run prepare:web && electron-builder --mac --publish never --config.directories.output=dist/macos",
+    "postbuild:mac": "node copy-local-installer.cjs macos .dmg",
     "test:package": "node smoke.cjs"
   },
   "devDependencies": {

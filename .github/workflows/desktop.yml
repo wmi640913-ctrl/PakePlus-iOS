@@ -21,9 +21,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: windows-x64, runner: windows-latest, arch: x64, extension: exe }
-          - { target: macos-arm64, runner: macos-26, arch: arm64, extension: dmg }
-          - { target: macos-x64, runner: macos-26-intel, arch: x64, extension: dmg }
+          - { target: windows-x64, runner: windows-latest, arch: x64, folder: windows, extension: exe }
+          - { target: macos-arm64, runner: macos-26, arch: arm64, folder: macos, extension: dmg }
+          - { target: macos-x64, runner: macos-26-intel, arch: x64, folder: macos, extension: dmg }
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
@@ -47,7 +47,7 @@ jobs:
         timeout-minutes: 5
         shell: pwsh
         run: |
-          $installers = @(Get-ChildItem desktop/dist -Filter '*-Setup.exe' -File)
+          $installers = @(Get-ChildItem desktop/dist/windows -Filter '*-Setup.exe' -File)
           if ($installers.Count -ne 1) { throw 'Expected one Windows installer' }
           $destination = Join-Path $env:RUNNER_TEMP 'Calculator'
           $process = Start-Process -FilePath $installers[0].FullName -ArgumentList "/S /D=$destination" -WindowStyle Hidden -Wait -PassThru
@@ -59,12 +59,12 @@ jobs:
         shell: bash
         run: |
           mount_point=$(mktemp -d)
-          hdiutil attach desktop/dist/*.dmg -readonly -nobrowse -mountpoint "$mount_point"
+          hdiutil attach desktop/dist/macos/*.dmg -readonly -nobrowse -mountpoint "$mount_point"
           trap 'hdiutil detach "$mount_point"' EXIT
           npm --prefix desktop run test:package -- "$mount_point/Calculator.app/Contents/MacOS/Calculator"
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:
           name: Calculator-${{ matrix.target }}
-          path: desktop/dist/*.${{ matrix.extension }}
+          path: desktop/dist/${{ matrix.folder }}/*.${{ matrix.extension }}
           if-no-files-found: error
