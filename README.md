@@ -1,3 +1,12 @@
+## Calculator
+
+| Bản | Mã nguồn và nơi tải |
+| --- | --- |
+| iPhone | [Nhánh iOS](https://github.com/wmi640913-ctrl/PakePlus-iOS/tree/calculator-pakeplus-fix) · [Tải IPA](https://github.com/wmi640913-ctrl/PakePlus-iOS/releases) |
+| Windows và macOS | [Nhánh desktop](https://github.com/wmi640913-ctrl/PakePlus-iOS/tree/calculator-desktop) · [Build và tải bộ cài trong Actions](https://github.com/wmi640913-ctrl/PakePlus-iOS/actions/workflows/desktop.yml) |
+
+Để tạo bộ cài desktop, chọn **Run workflow** trong **Build Calculator desktop**, giữ `source_branch` là `calculator-desktop`, rồi mở **Artifacts** của lượt chạy.
+
 <h4 align="right"> 
 <span href=".README.md">English</span> 
 <a href="http://www.pakeplus.com/" 
