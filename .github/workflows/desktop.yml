@@ -23,8 +23,7 @@ jobs:
       matrix:
         include:
           - { label: windows-x64, runner: windows-latest, target: x86_64-pc-windows-msvc, bundle: nsis, ext: exe }
-          - { label: macos-arm64, runner: macos-26, target: aarch64-apple-darwin, bundle: dmg, ext: dmg }
-          - { label: macos-x64, runner: macos-26-intel, target: x86_64-apple-darwin, bundle: dmg, ext: dmg }
+          - { label: macos-universal, runner: macos-26, target: universal-apple-darwin, bundle: dmg, ext: dmg }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,8 +32,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Install Rust target
+      - name: Install Windows Rust target
+        if: runner.os == 'Windows'
         run: rustup target add ${{ matrix.target }}
+      - name: Install both macOS Rust targets
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - name: Build Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -152,7 +155,7 @@ jobs:
               ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate)) {
             throw "Invalid or untimestamped Authenticode signature: $($signature.Status)"
           }
-      - name: Verify downloaded macOS Developer ID and stapling
+      - name: Verify downloaded macOS architectures, Developer ID and stapling
         if: runner.os == 'macOS'
         shell: bash
         run: |
@@ -169,6 +172,10 @@ jobs:
           trap 'hdiutil detach "$mount_dir"' EXIT
           apps=("$mount_dir"/*.app)
           [[ ${#apps[@]} -eq 1 && -d "${apps[0]}" ]]
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${apps[0]}/Contents/Info.plist")
+          binary="${apps[0]}/Contents/MacOS/$executable"
+          xcrun lipo -verify_arch x86_64 arm64 "$binary"
+          printf 'Downloaded app architectures: %s\n' "$(xcrun lipo -archs "$binary")" >> "$GITHUB_STEP_SUMMARY"
           if codesign --verify --deep --strict --verbose=2 "${apps[0]}"; then
             echo 'App code signature: valid' >> "$GITHUB_STEP_SUMMARY"
           else

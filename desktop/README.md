@@ -20,6 +20,8 @@ The legacy Electron build above uses no distribution signing credentials. Its Wi
 
 Run **Build Calculator desktop** with **Use workflow from** and **source_branch** both set to `calculator-desktop`. The workflow builds the selected commit and publishes `Calculator-Light-*` as Actions Artifacts.
 
+Download `Calculator-Light-macos-universal` for either Intel or Apple Silicon. Its single DMG contains the same calculator app and web assets for both architectures. The workflow checks both architectures in the executable mounted from the downloaded DMG. To build it locally on macOS, run `rustup target add aarch64-apple-darwin x86_64-apple-darwin` and `npm --prefix desktop run build:light -- --target universal-apple-darwin --bundles dmg` from the repository root.
+
 Configure these values under **Settings → Secrets and variables → Actions**:
 
 | Platform | Required secrets |
