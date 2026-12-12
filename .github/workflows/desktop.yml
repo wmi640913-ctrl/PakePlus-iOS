@@ -174,7 +174,7 @@ jobs:
           [[ ${#apps[@]} -eq 1 && -d "${apps[0]}" ]]
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${apps[0]}/Contents/Info.plist")
           binary="${apps[0]}/Contents/MacOS/$executable"
-          xcrun lipo -verify_arch x86_64 arm64 "$binary"
+          xcrun lipo "$binary" -verify_arch x86_64 arm64
           printf 'Downloaded app architectures: %s\n' "$(xcrun lipo -archs "$binary")" >> "$GITHUB_STEP_SUMMARY"
           if codesign --verify --deep --strict --verbose=2 "${apps[0]}"; then
             echo 'App code signature: valid' >> "$GITHUB_STEP_SUMMARY"
