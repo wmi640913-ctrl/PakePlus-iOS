@@ -9,27 +9,30 @@ fn is_local(url: &tauri::Url) -> bool {
     )
 }
 
-fn open_in_browser(url: &tauri::Url) {
-    if !is_local(url) && matches!(url.scheme(), "http" | "https") {
-        if let Err(error) = open::that_detached(url.as_str()) {
-            eprintln!("Could not open external link: {error}");
-        }
-    }
+fn is_web_url(url: &tauri::Url) -> bool {
+    matches!(url.scheme(), "http" | "https")
 }
 
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
-            WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
-                .on_navigation(|url| {
-                    if is_local(url) {
-                        return true;
+            let config = &app.config().app.windows[0];
+            let handle = app.handle().clone();
+            let label = config.label.clone();
+            WebviewWindowBuilder::from_config(app, config)?
+                .on_navigation(|url| is_local(url) || is_web_url(url))
+                .on_new_window(move |url, _| {
+                    if is_web_url(&url) {
+                        let handle = handle.clone();
+                        let label = label.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if let Some(window) = handle.get_webview_window(&label) {
+                                if let Err(error) = window.navigate(url) {
+                                    eprintln!("Could not load link in Calculator: {error}");
+                                }
+                            }
+                        });
                     }
-                    open_in_browser(url);
-                    false
-                })
-                .on_new_window(|url, _| {
-                    open_in_browser(&url);
                     NewWindowResponse::Deny
                 })
                 .build()?;
