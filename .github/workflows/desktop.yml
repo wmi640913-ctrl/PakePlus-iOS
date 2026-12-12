@@ -15,6 +15,7 @@ permissions:
 jobs:
   package:
     name: ${{ matrix.label }}
+    if: github.ref == 'refs/heads/calculator-desktop' && inputs.source_branch == 'calculator-desktop'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -27,15 +28,93 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_branch }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - name: Install Rust target
         run: rustup target add ${{ matrix.target }}
-      - name: Build lightweight installer
-        run: npm --prefix desktop run build:light -- --target ${{ matrix.target }} --bundles ${{ matrix.bundle }}
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $arguments = @('--target', '${{ matrix.target }}', '--bundles', 'nsis')
+          if ($env:WINDOWS_CERTIFICATE -or $env:WINDOWS_CERTIFICATE_PASSWORD) {
+            if (!$env:WINDOWS_CERTIFICATE -or !$env:WINDOWS_CERTIFICATE_PASSWORD) { throw 'Incomplete Windows signing secrets' }
+            $pfx = Join-Path $env:RUNNER_TEMP 'calculator-code-signing.pfx'
+            try {
+              [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+              $password = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+              $certificates = @(Import-PfxCertificate -FilePath $pfx -CertStoreLocation 'Cert:\CurrentUser\My' -Password $password |
+                Where-Object { $_.HasPrivateKey -and ($_.EnhancedKeyUsageList.ObjectId -contains '1.3.6.1.5.5.7.3.3') })
+              if ($certificates.Count -ne 1) { throw 'Expected one code-signing certificate with a private key' }
+            } finally {
+              if (Test-Path -LiteralPath $pfx) { Remove-Item -LiteralPath $pfx }
+            }
+            $timestamp = $env:WINDOWS_TIMESTAMP_URL
+            if (!$timestamp) { $timestamp = 'http://timestamp.digicert.com' }
+            $config = Join-Path $env:RUNNER_TEMP 'calculator-windows-signing.json'
+            @{ bundle = @{ windows = @{
+              certificateThumbprint = $certificates[0].Thumbprint
+              digestAlgorithm = 'sha256'
+              timestampUrl = $timestamp
+              tsp = $true
+            } } } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $config -Encoding utf8
+            $arguments += @('--config', $config)
+            'WINDOWS_EXPECT_SIGNED=true' >> $env:GITHUB_ENV
+          }
+          Remove-Item Env:WINDOWS_CERTIFICATE,Env:WINDOWS_CERTIFICATE_PASSWORD -ErrorAction SilentlyContinue
+          npm --prefix desktop run build:light -- @arguments
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build macOS disk image
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          if [[ -n "${APPLE_CERTIFICATE}${APPLE_CERTIFICATE_PASSWORD}${APPLE_SIGNING_IDENTITY}" ]]; then
+            if [[ -z "$APPLE_CERTIFICATE" || -z "$APPLE_CERTIFICATE_PASSWORD" || "$APPLE_SIGNING_IDENTITY" != "Developer ID Application: "* ]]; then
+              echo "::error::Provide the Developer ID Application identity, P12 and export password together."
+              exit 1
+            fi
+            echo 'MAC_EXPECT_DEVELOPER_ID=true' >> "$GITHUB_ENV"
+          else
+            export APPLE_SIGNING_IDENTITY=-
+          fi
+          npm --prefix desktop run build:light -- --target ${{ matrix.target }} --bundles dmg
+      - name: Notarize and staple macOS disk image
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [[ -z "${APPLE_ID}${APPLE_PASSWORD}${APPLE_TEAM_ID}" ]]; then
+            echo 'macOS notarization skipped: Apple notarization secrets are absent.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [[ -z "$APPLE_ID" || -z "$APPLE_PASSWORD" || -z "$APPLE_TEAM_ID" || "${MAC_EXPECT_DEVELOPER_ID:-}" != true ]]; then
+            echo "::error::Notarization requires Developer ID signing and all three Apple notarization secrets."
+            exit 1
+          fi
+          images=(desktop/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg)
+          [[ ${#images[@]} -eq 1 && -f "${images[0]}" ]]
+          response=$(mktemp)
+          xcrun notarytool submit "${images[0]}" --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" \
+            --team-id "$APPLE_TEAM_ID" --wait --timeout 20m --output-format json > "$response"
+          [[ $(/usr/bin/plutil -extract status raw "$response") == Accepted ]]
+          printf 'Apple notarization: Accepted (%s)\n' "$(/usr/bin/plutil -extract id raw "$response")" >> "$GITHUB_STEP_SUMMARY"
+          xcrun stapler staple "${images[0]}"
+          echo 'MAC_EXPECT_STAPLED=true' >> "$GITHUB_ENV"
       - name: Verify installer size
         shell: pwsh
         run: |
@@ -50,3 +129,54 @@ jobs:
           name: Calculator-Light-${{ matrix.label }}
           path: desktop/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.bundle }}/*.${{ matrix.ext }}
           if-no-files-found: error
+      - uses: actions/download-artifact@v4
+        with:
+          name: Calculator-Light-${{ matrix.label }}
+          path: verified-installer
+      - name: Verify downloaded Windows Authenticode signature
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem -LiteralPath verified-installer -File -Filter '*.exe')
+          if ($files.Count -ne 1) { throw 'Expected one downloaded EXE' }
+          $signature = Get-AuthenticodeSignature -LiteralPath $files[0].FullName
+          "Authenticode: $($signature.Status)" >> $env:GITHUB_STEP_SUMMARY
+          if ($signature.SignerCertificate) {
+            "Publisher: $($signature.SignerCertificate.Subject)" >> $env:GITHUB_STEP_SUMMARY
+          }
+          "Timestamp present: $($null -ne $signature.TimeStamperCertificate)" >> $env:GITHUB_STEP_SUMMARY
+          "SmartScreen reputation: not tested by this workflow." >> $env:GITHUB_STEP_SUMMARY
+          if ($env:WINDOWS_EXPECT_SIGNED -eq 'true' -and
+              ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate)) {
+            throw "Invalid or untimestamped Authenticode signature: $($signature.Status)"
+          }
+      - name: Verify downloaded macOS Developer ID and stapling
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          images=(verified-installer/*.dmg)
+          [[ ${#images[@]} -eq 1 && -f "${images[0]}" ]]
+          if xcrun stapler validate "${images[0]}"; then
+            echo 'Downloaded DMG staple: valid' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Downloaded DMG staple: missing or invalid' >> "$GITHUB_STEP_SUMMARY"
+            [[ "${MAC_EXPECT_STAPLED:-}" != true ]]
+          fi
+          mount_dir=$(mktemp -d)
+          hdiutil attach "${images[0]}" -readonly -nobrowse -mountpoint "$mount_dir"
+          trap 'hdiutil detach "$mount_dir"' EXIT
+          apps=("$mount_dir"/*.app)
+          [[ ${#apps[@]} -eq 1 && -d "${apps[0]}" ]]
+          if codesign --verify --deep --strict --verbose=2 "${apps[0]}"; then
+            echo 'App code signature: valid' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'App code signature: missing or invalid' >> "$GITHUB_STEP_SUMMARY"
+            [[ "${MAC_EXPECT_DEVELOPER_ID:-}" != true ]]
+          fi
+          details=$(codesign --display --verbose=4 "${apps[0]}" 2>&1 || true)
+          if grep -q '^Authority=Developer ID Application:' <<< "$details"; then
+            grep -E '^(Authority=Developer ID Application:|TeamIdentifier=)' <<< "$details" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Developer ID Application: absent' >> "$GITHUB_STEP_SUMMARY"
+            [[ "${MAC_EXPECT_DEVELOPER_ID:-}" != true ]]
+          fi

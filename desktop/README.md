@@ -14,4 +14,20 @@ To build locally, run `npm install --prefix desktop` from the repository root. R
 
 In the `Desktop\uy\build\ipa-desktop` checkout, local builds also copy the installers to `Desktop\uy\windows` and `Desktop\uy\macos`.
 
-The workflow uses no distribution signing credentials. Windows installers are unsigned. macOS app bundles may receive an ad-hoc signature, and the disk images are not notarized. To enable distribution signing, configure your Windows signing service or certificate and macOS Developer ID certificate in the runner. Pass the corresponding electron-builder configuration and secrets to the packaging step. On macOS, also configure notarization credentials and enable signing identity discovery. See [electron-builder signing](https://www.electron.build/docs/features/code-signing/).
+The legacy Electron build above uses no distribution signing credentials. Its Windows installers are unsigned and its macOS disk images are not notarized.
+
+## Lightweight Tauri installers
+
+Run **Build Calculator desktop** with **Use workflow from** and **source_branch** both set to `calculator-desktop`. The workflow builds the selected commit and publishes `Calculator-Light-*` as Actions Artifacts.
+
+Configure these values under **Settings → Secrets and variables → Actions**:
+
+| Platform | Required secrets |
+| --- | --- |
+| Windows Authenticode | `WINDOWS_CERTIFICATE` contains a base64 export of a trusted code-signing PFX with private key. `WINDOWS_CERTIFICATE_PASSWORD` contains its export password. Set the optional repository variable `WINDOWS_TIMESTAMP_URL` to the provider's RFC 3161 endpoint. |
+| macOS Developer ID | `APPLE_CERTIFICATE` contains a base64 export of a Developer ID Application P12 with private key. `APPLE_CERTIFICATE_PASSWORD` contains its export password. `APPLE_SIGNING_IDENTITY` is the full `Developer ID Application: Name (TEAMID)` identity. |
+| macOS notarization | `APPLE_ID` is the Apple account email. `APPLE_PASSWORD` is its app-specific password. `APPLE_TEAM_ID` identifies the Developer ID team. |
+
+For Windows keys managed by a hardware token or a cloud signing service, use the provider's supported Tauri custom signing command. That configuration differs from the PFX import path above.
+
+The workflow downloads its uploaded installers and checks the Windows signature and timestamp with `Get-AuthenticodeSignature`. It checks the mounted Mac app's signature and identity with `codesign` and the DMG ticket with `stapler validate`. See the run summary for the results. Windows SmartScreen reputation is a separate check on a normal Windows client.
