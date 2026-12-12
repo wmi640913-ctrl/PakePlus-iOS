@@ -1,0 +1,19 @@
+[package]
+name = "calculator"
+version = "1.0.1"
+description = "Calculator desktop"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+open = "5"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

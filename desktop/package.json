@@ -8,6 +8,7 @@
   "main": "main.cjs",
   "scripts": {
     "prepare:web": "node ../scripts/prepare-web.js --desktop",
+    "build:light": "npm run prepare:web && npx --yes @tauri-apps/cli@2 icon ../app-icon.png && npx --yes @tauri-apps/cli@2 build",
     "start": "npm run prepare:web && electron .",
     "build:win": "npm run prepare:web && electron-builder --win --x64 --publish never --config.directories.output=dist/windows",
     "postbuild:win": "node copy-local-installer.cjs windows .exe",
