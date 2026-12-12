@@ -4,6 +4,10 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "prepare:web": "node scripts/prepare-web.js",
+    "desktop:start": "npm --prefix desktop start",
+    "desktop:build:win": "npm --prefix desktop run build:win",
+    "desktop:build:mac": "npm --prefix desktop run build:mac --",
     "pp:worker": "node ./scripts/ppworker.cjs",
     "restore": "git restore .",
     "icon": "appicon app-icon.png --output-path ./PakePlus/Assets.xcassets/AppIcon.appiconset",
