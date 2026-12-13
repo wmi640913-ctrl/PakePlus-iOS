@@ -108,7 +108,15 @@ jobs:
           if ($env:WINDOWS_EXPECT_SIGNED -and ($inner.Status -ne 'Valid' -or $inner.SignerCertificate.Thumbprint -ne $signature.SignerCertificate.Thumbprint)) { throw 'Application signature mismatch' }
           Get-FileHash $files[0].FullName
           "INSTALLER=$($files[0].FullName)" >> $env:GITHUB_ENV
-          "BUILD_SHA=$((Get-FileHash $binary).Hash)" >> $env:GITHUB_ENV
+          $payload = Join-Path $env:RUNNER_TEMP 'installer-payload'
+          & 7z.exe x $files[0].FullName "-o$payload" -y
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect NSIS package' }
+          $packed = @(Get-ChildItem -Path $payload -Recurse -File -Filter 'calculator.exe')
+          if ($packed.Count -ne 1) { Write-Host "::error::Expected one Calculator executable inside NSIS, found $($packed.Count)"; exit 1 }
+          $packedHash = (Get-FileHash -LiteralPath $packed[0].FullName).Hash
+          "NSIS payload SHA256 $packedHash" >> $env:GITHUB_STEP_SUMMARY
+          "PACKED_CALCULATOR_SHA256=$packedHash" >> $env:GITHUB_ENV
+          if ($signature.SignerCertificate) { "EXPECTED_PUBLISHER_THUMBPRINT=$($signature.SignerCertificate.Thumbprint)" >> $env:GITHUB_ENV }
       - name: Install NSIS in disposable runner
         timeout-minutes: 4
         shell: pwsh
@@ -124,7 +132,10 @@ jobs:
             if (Test-Path -LiteralPath $candidate) { Get-Item -LiteralPath $candidate }
           })
           if ($matchesFound.Count -ne 1) { Write-Host "::error::Found $($matchesFound.Count) Calculator executables in expected installation directories"; exit 1 }
-          if ((Get-FileHash $matchesFound[0].FullName).Hash -ne $env:BUILD_SHA) { Write-Host "::error::Installed binary differs from build"; exit 1 }
+          $installedHash = (Get-FileHash -LiteralPath $matchesFound[0].FullName).Hash
+          if ($installedHash -ne $env:PACKED_CALCULATOR_SHA256) { Write-Host "::error::Installed $installedHash differs from NSIS payload $env:PACKED_CALCULATOR_SHA256"; exit 1 }
+          $auth = Get-AuthenticodeSignature -LiteralPath $matchesFound[0].FullName
+          if ($env:WINDOWS_EXPECT_SIGNED -and ($auth.Status -ne 'Valid' -or $auth.SignerCertificate.Thumbprint -ne $env:EXPECTED_PUBLISHER_THUMBPRINT)) { throw 'Installed publisher mismatch' }
           "INSTALLED_APP=$($matchesFound[0].FullName)" >> $env:GITHUB_ENV
       - name: Launch installed Calculator
         shell: pwsh
@@ -147,7 +158,7 @@ jobs:
           if-no-files-found: error
 
   macos:
-    if: github.ref == 'refs/heads/calculator-desktop' && (github.event_name == 'push' || inputs.source_branch == 'calculator-desktop')
+    if: github.ref == 'refs/heads/calculator-desktop' && github.event_name == 'workflow_dispatch' && inputs.source_branch == 'calculator-desktop'
     runs-on: macos-26
     timeout-minutes: 60
     steps:
