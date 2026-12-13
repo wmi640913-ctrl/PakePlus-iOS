@@ -18,7 +18,7 @@ permissions:
 jobs:
   package:
     name: ${{ matrix.label }}
-    if: github.ref == 'refs/heads/calculator-desktop' && ((github.event_name == 'push' && !startsWith(github.event.head_commit.message, '[mac-release]')) || inputs.source_branch == 'calculator-desktop')
+    if: github.ref == 'refs/heads/calculator-desktop' && ((github.event_name == 'push' && !startsWith(github.event.head_commit.message, '[mac-release]') && !startsWith(github.event.head_commit.message, '[mac-status]')) || inputs.source_branch == 'calculator-desktop')
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -156,6 +156,42 @@ jobs:
           name: Calculator-Light-${{ matrix.label }}
           path: desktop/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.bundle }}/*.${{ matrix.ext }}
           if-no-files-found: error
+
+  notary-status:
+    if: github.ref == 'refs/heads/calculator-desktop' && github.event_name == 'push' && startsWith(github.event.head_commit.message, '[mac-status]')
+    runs-on: macos-26
+    timeout-minutes: 5
+    steps:
+      - name: Read Calculator notarization status without uploading
+        env:
+          NOTARY_ACCOUNT: ${{ secrets.APPLE_ID }}
+          NOTARY_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          python3 - <<'PY'
+          import os, json, subprocess, datetime
+          auth = ['--apple-id', os.environ['NOTARY_ACCOUNT'], '--team-id', os.environ['TEAM_ID'],
+                  '--password', os.environ['NOTARY_PASSWORD'].strip(), '--output-format', 'json']
+          def read(*args):
+              p = subprocess.run(['xcrun', 'notarytool', *args, *auth], capture_output=True)
+              if p.returncode:
+                  raise SystemExit('::error::Apple status lookup failed')
+              return json.loads(p.stdout)
+          seen = set()
+          for item in read('history')['history']:
+              name = item.get('name')
+              if name not in ('Calculator.zip', 'pending.dmg') or name in seen:
+                  continue
+              record = read('info', item['id'])
+              status = record['status']
+              if status not in ('In Progress','Accepted','Rejected','Invalid'):
+                  status = 'unknown'
+              date = datetime.datetime.fromisoformat(record['createdDate'].replace('Z','+00:00'))
+              print(f'::notice::Calculator notary {name}: {status} at {date.isoformat()}')
+              seen.add(name)
+          if not seen:
+              print('::notice::Calculator notary no matching submissions')
+          PY
 
   macos:
     if: github.ref == 'refs/heads/calculator-desktop' && ((github.event_name == 'workflow_dispatch' && inputs.source_branch == 'calculator-desktop') || (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[mac-release]')))
