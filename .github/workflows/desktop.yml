@@ -232,9 +232,7 @@ jobs:
           set -euo pipefail
           [[ "$SIGNING_IDENTITY" == "Developer ID Application: "*" ($TEAM_ID)" ]]
           chain="$RUNNER_TEMP/release.keychain-db"
-          p12="$RUNNER_TEMP/signing.p12"
           cleanup() {
-            rm -f "$p12" "$p12.compat"
             if [[ -f "$chain" ]]; then
               security delete-keychain "$chain" || exit 1
             fi
@@ -246,26 +244,14 @@ jobs:
           security set-keychain-settings -lut 7200 "$chain"
           security unlock-keychain -p "$pass" "$chain"
           security list-keychains -d user -s "$chain" "$HOME/Library/Keychains/login.keychain-db"
-          printf '%s' "$P12_DATA" | tr -d '[:space:]' | base64 -D > "$p12"
-          if ! security import "$p12" -k "$chain" -P "$P12_PASSWORD" -T /usr/bin/codesign >/dev/null 2>&1; then
-            export TEMP_WRAP_PASS="$pass"
-            "$OPENSSL_BIN" pkcs12 -legacy -in "$p12" -passin env:P12_PASSWORD -noenc 2>/dev/null |
-              "$OPENSSL_BIN" pkcs12 -export -passout env:TEMP_WRAP_PASS -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 -out "$p12.compat" 2>/dev/null || {
-                echo "::error::Cannot rewrap matching key and certificate from APPLE_CERTIFICATE"; exit 1
-              }
-            unset TEMP_WRAP_PASS
-            security import "$p12.compat" -k "$chain" -P "$pass" -T /usr/bin/codesign >/dev/null 2>&1 || {
-              echo "::error::Keychain rejected APPLE_CERTIFICATE after successful OpenSSL verification and rewrap"; exit 1
-            }
-          fi
-          rm -f "$p12" "$p12.compat"
+          export NOTARY_KEYCHAIN="$chain"
+          node scripts/import-identity.cjs
           unset P12_DATA P12_PASSWORD
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pass" "$chain" >/dev/null
           security find-identity -v -p codesigning "$chain" | grep -Fq "\"$SIGNING_IDENTITY\"" || {
             echo "::error::No trusted Developer ID matching APPLE_SIGNING_IDENTITY and APPLE_TEAM_ID in APPLE_CERTIFICATE"
             exit 1
           }
-          export NOTARY_KEYCHAIN="$chain"
           xcrun notarytool store-credentials calculator-notary --keychain "$chain" --apple-id "$NOTARY_ACCOUNT" --team-id "$TEAM_ID" --password "$NOTARY_PASSWORD" >/dev/null 2>&1 || {
             echo "::error::Notary credentials validation failed. Check APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID or Apple service availability."
             exit 1
@@ -274,7 +260,9 @@ jobs:
           bash scripts/release-mac.sh --compiled
       - name: Verify temporary signing files removed
         if: always()
-        run: test ! -e "$RUNNER_TEMP/release.keychain-db" && test ! -e "$RUNNER_TEMP/signing.p12" && test ! -e "$RUNNER_TEMP/signing.p12.compat"
+        run: |
+          test ! -e "$RUNNER_TEMP/release.keychain-db"
+          test -z "$(find "$RUNNER_TEMP" -maxdepth 1 -name 'identity-*' -print -quit)"
       - uses: actions/upload-artifact@v4
         with:
           name: Calculator-Light-macos-universal
