@@ -212,7 +212,13 @@ jobs:
           if b'certificate bag' not in info or not (b'keybag' in info or b'key bag' in info):
               fail("APPLE_CERTIFICATE must contain both the certificate and the private key")
           PY
-          umask 077
+      - name: Authenticate with Apple Notary Service
+        env:
+          NOTARY_ACCOUNT: ${{ secrets.APPLE_ID }}
+          NOTARY_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          unset P12_DATA P12_PASSWORD
           python3 scripts/check-apple.py
       - name: Compile universal application
         run: |

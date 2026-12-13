@@ -69,6 +69,9 @@ def probe():
 
 
 def validate_notary():
+    for key, label in (("NOTARY_ACCOUNT", "APPLE_ID"), ("NOTARY_PASSWORD", "APPLE_PASSWORD")):
+        if env[key] != env[key].strip():
+            report(label + " contains leading or trailing whitespace", True)
     result = run(["xcrun", "notarytool", "history", "--apple-id", env["NOTARY_ACCOUNT"],
                   "--team-id", env["TEAM_ID"], "--password", env["NOTARY_PASSWORD"],
                   "--output-format", "json"])
@@ -96,5 +99,6 @@ def validate_notary():
 
 
 if __name__ == "__main__":
-    probe()
+    if "--diagnose-p12" in sys.argv:
+        probe()
     validate_notary()
