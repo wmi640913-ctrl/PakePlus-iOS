@@ -107,17 +107,35 @@ jobs:
           $inner = Get-AuthenticodeSignature -LiteralPath $binary
           if ($env:WINDOWS_EXPECT_SIGNED -and ($inner.Status -ne 'Valid' -or $inner.SignerCertificate.Thumbprint -ne $signature.SignerCertificate.Thumbprint)) { throw 'Application signature mismatch' }
           Get-FileHash $files[0].FullName
-          $dest = Join-Path $env:RUNNER_TEMP 'CalculatorTest'
-          $install = Start-Process -FilePath $files[0].FullName -ArgumentList "/S /D=$dest" -WindowStyle Hidden -Wait -PassThru
-          if ($install.ExitCode -ne 0) { throw "NSIS exit code $($install.ExitCode)" }
-          $installed = Join-Path $dest 'calculator.exe'
-          if ((Get-FileHash $installed).Hash -ne (Get-FileHash $binary).Hash) { throw 'Installed binary differs from build' }
-          $binary = $installed
+          "INSTALLER=$($files[0].FullName)" >> $env:GITHUB_ENV
+          "BUILD_SHA=$((Get-FileHash $binary).Hash)" >> $env:GITHUB_ENV
+      - name: Install NSIS in disposable runner
+        timeout-minutes: 4
+        shell: pwsh
+        run: |
+          $install = Start-Process -FilePath $env:INSTALLER -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
+          if ($install.ExitCode -ne 0) { Write-Host "::error::NSIS exit code $($install.ExitCode)"; exit 1 }
+      - name: Check installed application checksum
+        shell: pwsh
+        run: |
+          $roots = @($env:LOCALAPPDATA, $env:ProgramFiles, ${env:ProgramFiles(x86)})
+          $matchesFound = @(foreach ($root in $roots) {
+            $candidate = Join-Path $root 'Calculator\calculator.exe'
+            if (Test-Path -LiteralPath $candidate) { Get-Item -LiteralPath $candidate }
+          })
+          if ($matchesFound.Count -ne 1) { Write-Host "::error::Found $($matchesFound.Count) Calculator executables in expected installation directories"; exit 1 }
+          if ((Get-FileHash $matchesFound[0].FullName).Hash -ne $env:BUILD_SHA) { Write-Host "::error::Installed binary differs from build"; exit 1 }
+          "INSTALLED_APP=$($matchesFound[0].FullName)" >> $env:GITHUB_ENV
+      - name: Launch installed Calculator
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          $binary = $env:INSTALLED_APP
           $process = Start-Process -FilePath $binary -PassThru -WindowStyle Hidden
           try {
-            if ($process.WaitForExit(8000)) { throw 'Calculator exited during startup' }
+            if ($process.WaitForExit(8000)) { Write-Host "::error::Calculator exited during startup ($($process.ExitCode))"; exit 1 }
             $process.Refresh()
-            if (!$process.Responding) { throw 'Installed Calculator is unresponsive' }
+            if (!$process.Responding) { Write-Host "::error::Installed Calculator is unresponsive"; exit 1 }
             'NSIS installation, binary checksum and startup passed.' >> $env:GITHUB_STEP_SUMMARY
           } finally {
             if (!$process.HasExited) { $process.Kill() }
