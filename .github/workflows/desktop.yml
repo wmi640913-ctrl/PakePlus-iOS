@@ -1,6 +1,9 @@
 ﻿name: Build Calculator desktop
 
 on:
+  push:
+    branches: [calculator-desktop]
+    paths: [".github/workflows/desktop.yml"]
   workflow_dispatch:
     inputs:
       source_branch:
@@ -15,7 +18,7 @@ permissions:
 jobs:
   package:
     name: ${{ matrix.label }}
-    if: github.ref == 'refs/heads/calculator-desktop' && inputs.source_branch == 'calculator-desktop'
+    if: github.ref == 'refs/heads/calculator-desktop' && (github.event_name == 'push' || inputs.source_branch == 'calculator-desktop')
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -23,7 +26,7 @@ jobs:
       matrix:
         include:
           - { label: windows-x64, runner: windows-latest, target: x86_64-pc-windows-msvc, bundle: nsis, ext: exe }
-          - { label: macos-universal, runner: macos-26, target: universal-apple-darwin, bundle: dmg, ext: dmg }
+
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,9 +38,6 @@ jobs:
       - name: Install Windows Rust target
         if: runner.os == 'Windows'
         run: rustup target add ${{ matrix.target }}
-      - name: Install both macOS Rust targets
-        if: runner.os == 'macOS'
-        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - name: Build Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -75,51 +75,6 @@ jobs:
           Remove-Item Env:WINDOWS_CERTIFICATE,Env:WINDOWS_CERTIFICATE_PASSWORD -ErrorAction SilentlyContinue
           npm --prefix desktop run build:light -- @arguments
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Build macOS disk image
-        if: runner.os == 'macOS'
-        shell: bash
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-        run: |
-          if [[ -n "${APPLE_CERTIFICATE}${APPLE_CERTIFICATE_PASSWORD}${APPLE_SIGNING_IDENTITY}" ]]; then
-            if [[ -z "$APPLE_CERTIFICATE" || -z "$APPLE_CERTIFICATE_PASSWORD" || "$APPLE_SIGNING_IDENTITY" != "Developer ID Application: "* ]]; then
-              echo "::error::Provide the Developer ID Application identity, P12 and export password together."
-              exit 1
-            fi
-            echo 'MAC_EXPECT_DEVELOPER_ID=true' >> "$GITHUB_ENV"
-          else
-            unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD
-            export APPLE_SIGNING_IDENTITY=-
-            echo 'Apple signing secrets absent: using ad hoc signing.' >> "$GITHUB_STEP_SUMMARY"
-          fi
-          npm --prefix desktop run build:light -- --target ${{ matrix.target }} --bundles dmg
-      - name: Notarize and staple macOS disk image
-        if: runner.os == 'macOS'
-        shell: bash
-        env:
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          if [[ -z "${APPLE_ID}${APPLE_PASSWORD}${APPLE_TEAM_ID}" ]]; then
-            echo 'macOS notarization skipped: Apple notarization secrets are absent.' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          if [[ -z "$APPLE_ID" || -z "$APPLE_PASSWORD" || -z "$APPLE_TEAM_ID" || "${MAC_EXPECT_DEVELOPER_ID:-}" != true ]]; then
-            echo "::error::Notarization requires Developer ID signing and all three Apple notarization secrets."
-            exit 1
-          fi
-          images=(desktop/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg)
-          [[ ${#images[@]} -eq 1 && -f "${images[0]}" ]]
-          response=$(mktemp)
-          xcrun notarytool submit "${images[0]}" --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" \
-            --team-id "$APPLE_TEAM_ID" --wait --timeout 20m --output-format json > "$response"
-          [[ $(/usr/bin/plutil -extract status raw "$response") == Accepted ]]
-          printf 'Apple notarization: Accepted (%s)\n' "$(/usr/bin/plutil -extract id raw "$response")" >> "$GITHUB_STEP_SUMMARY"
-          xcrun stapler staple "${images[0]}"
-          echo 'MAC_EXPECT_STAPLED=true' >> "$GITHUB_ENV"
       - name: Verify installer size
         shell: pwsh
         run: |
@@ -129,21 +84,12 @@ jobs:
           $file = $files[0]
           if ($file.Length -le 0 -or $file.Length -gt 20MB) { throw "Unexpected installer size: $($file.Length) bytes" }
           "- $($file.Name): $($file.Length) bytes" >> $env:GITHUB_STEP_SUMMARY
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Calculator-Light-${{ matrix.label }}
-          path: desktop/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.bundle }}/*.${{ matrix.ext }}
-          if-no-files-found: error
-      - uses: actions/download-artifact@v4
-        with:
-          name: Calculator-Light-${{ matrix.label }}
-          path: verified-installer
-      - name: Verify downloaded Windows Authenticode signature
+      - name: Verify Windows Authenticode signature
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $files = @(Get-ChildItem -LiteralPath verified-installer -File -Filter '*.exe')
-          if ($files.Count -ne 1) { throw 'Expected one downloaded EXE' }
+          $files = @(Get-ChildItem -LiteralPath desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis -File -Filter '*.exe')
+          if ($files.Count -ne 1) { throw 'Expected one EXE' }
           $signature = Get-AuthenticodeSignature -LiteralPath $files[0].FullName
           "Authenticode: $($signature.Status)" >> $env:GITHUB_STEP_SUMMARY
           if ($signature.SignerCertificate) {
@@ -155,37 +101,77 @@ jobs:
               ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate)) {
             throw "Invalid or untimestamped Authenticode signature: $($signature.Status)"
           }
-      - name: Verify downloaded macOS architectures, Developer ID and stapling
-        if: runner.os == 'macOS'
-        shell: bash
+          if (!$env:WINDOWS_EXPECT_SIGNED -and $signature.Status -ne 'NotSigned') { throw 'Unexpected signature' }
+          $binary = 'desktop/src-tauri/target/x86_64-pc-windows-msvc/release/calculator.exe'
+          $inner = Get-AuthenticodeSignature -LiteralPath $binary
+          if ($env:WINDOWS_EXPECT_SIGNED -and ($inner.Status -ne 'Valid' -or $inner.SignerCertificate.Thumbprint -ne $signature.SignerCertificate.Thumbprint)) { throw 'Application signature mismatch' }
+          Get-FileHash $files[0].FullName
+          $process = Start-Process -FilePath $binary -PassThru -WindowStyle Hidden
+          try {
+            if ($process.WaitForExit(8000)) { throw 'Calculator exited during startup' }
+          } finally {
+            if (!$process.HasExited) { $process.Kill() }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Calculator-Light-${{ matrix.label }}
+          path: desktop/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.bundle }}/*.${{ matrix.ext }}
+          if-no-files-found: error
+
+  macos:
+    if: github.ref == 'refs/heads/calculator-desktop' && (github.event_name == 'push' || inputs.source_branch == 'calculator-desktop')
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Compile universal application
         run: |
-          images=(verified-installer/*.dmg)
-          [[ ${#images[@]} -eq 1 && -f "${images[0]}" ]]
-          if xcrun stapler validate "${images[0]}"; then
-            echo 'Downloaded DMG staple: valid' >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo 'Downloaded DMG staple: missing or invalid' >> "$GITHUB_STEP_SUMMARY"
-            [[ "${MAC_EXPECT_STAPLED:-}" != true ]]
-          fi
-          mount_dir=$(mktemp -d)
-          hdiutil attach "${images[0]}" -readonly -nobrowse -mountpoint "$mount_dir"
-          trap 'hdiutil detach "$mount_dir"' EXIT
-          apps=("$mount_dir"/*.app)
-          [[ ${#apps[@]} -eq 1 && -d "${apps[0]}" ]]
-          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${apps[0]}/Contents/Info.plist")
-          binary="${apps[0]}/Contents/MacOS/$executable"
-          xcrun lipo "$binary" -verify_arch x86_64 arm64
-          printf 'Downloaded app architectures: %s\n' "$(xcrun lipo -archs "$binary")" >> "$GITHUB_STEP_SUMMARY"
-          if codesign --verify --deep --strict --verbose=2 "${apps[0]}"; then
-            echo 'App code signature: valid' >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo 'App code signature: missing or invalid' >> "$GITHUB_STEP_SUMMARY"
-            [[ "${MAC_EXPECT_DEVELOPER_ID:-}" != true ]]
-          fi
-          details=$(codesign --display --verbose=4 "${apps[0]}" 2>&1 || true)
-          if grep -q '^Authority=Developer ID Application:' <<< "$details"; then
-            grep -E '^(Authority=Developer ID Application:|TeamIdentifier=)' <<< "$details" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo 'Developer ID Application: absent' >> "$GITHUB_STEP_SUMMARY"
-            [[ "${MAC_EXPECT_DEVELOPER_ID:-}" != true ]]
-          fi
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          npm --prefix desktop run build:light -- --target universal-apple-darwin --bundles app
+          app=desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/Calculator.app
+          exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+          lipo "$app/Contents/MacOS/$exe" -verify_arch arm64 x86_64
+          echo 'Universal APP compiled. No release until signing and notarization succeed.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Check credentials and sign on macOS
+        env:
+          P12_DATA: ${{ secrets.APPLE_CERTIFICATE }}
+          P12_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          NOTARY_ACCOUNT: ${{ secrets.APPLE_ID }}
+          NOTARY_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          for key in P12_DATA P12_PASSWORD SIGNING_IDENTITY NOTARY_ACCOUNT NOTARY_PASSWORD TEAM_ID; do
+            if [[ -z "${!key}" ]]; then
+              echo "::error::Missing $key. No signed DMG exported."
+              exit 1
+            fi
+          done
+          [[ "$SIGNING_IDENTITY" == "Developer ID Application: "*" ($TEAM_ID)" ]]
+          chain="$RUNNER_TEMP/release.keychain-db"
+          p12="$RUNNER_TEMP/signing.p12"
+          trap 'rm -f "$p12"; security delete-keychain "$chain" || true' EXIT
+          umask 077
+          pass=$(openssl rand -hex 32)
+          security create-keychain -p "$pass" "$chain"
+          security set-keychain-settings -lut 7200 "$chain"
+          security unlock-keychain -p "$pass" "$chain"
+          security list-keychains -d user -s "$chain" "$HOME/Library/Keychains/login.keychain-db"
+          printf '%s' "$P12_DATA" | base64 -D > "$p12"
+          security import "$p12" -k "$chain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pass" "$chain" >/dev/null
+          xcrun notarytool store-credentials calculator-notary --apple-id "$NOTARY_ACCOUNT" --team-id "$TEAM_ID" --password "$NOTARY_PASSWORD"
+          unset pass P12_DATA P12_PASSWORD NOTARY_ACCOUNT NOTARY_PASSWORD
+          bash scripts/release-mac.sh --compiled
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Calculator-Light-macos-universal
+          path: release/Calculator-universal.dmg
+          if-no-files-found: error

@@ -3,3 +3,10 @@
 .env
 .theos
 node_modules
+*.key
+*.p12
+*.pfx
+*.pem
+*.p8
+*.cer
+*.certSigningRequest
