@@ -219,6 +219,8 @@ jobs:
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           unset P12_DATA P12_PASSWORD
+          NOTARY_PASSWORD="$(python3 -c 'import os,sys; sys.stdout.write(os.environ["NOTARY_PASSWORD"].strip())')"
+          [[ -n "$NOTARY_PASSWORD" ]] || { echo "::error::Invalid APPLE_PASSWORD"; exit 1; }
           python3 scripts/check-apple.py
       - name: Compile universal application
         run: |
@@ -260,6 +262,7 @@ jobs:
             echo "::error::No trusted Developer ID matching APPLE_SIGNING_IDENTITY and APPLE_TEAM_ID in APPLE_CERTIFICATE"
             exit 1
           }
+          NOTARY_PASSWORD="$(python3 -c 'import os,sys; sys.stdout.write(os.environ["NOTARY_PASSWORD"].strip())')"
           xcrun notarytool store-credentials calculator-notary --keychain "$chain" --apple-id "$NOTARY_ACCOUNT" --team-id "$TEAM_ID" --password "$NOTARY_PASSWORD" >/dev/null 2>&1 || {
             echo "::error::Notary credentials validation failed. Check APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID or Apple service availability."
             exit 1
