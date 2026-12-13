@@ -212,6 +212,8 @@ jobs:
           if b'certificate bag' not in info or not (b'keybag' in info or b'key bag' in info):
               fail("APPLE_CERTIFICATE must contain both the certificate and the private key")
           PY
+          umask 077
+          python3 scripts/check-apple.py
       - name: Compile universal application
         run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
