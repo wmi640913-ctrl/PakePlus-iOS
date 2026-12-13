@@ -18,7 +18,7 @@ permissions:
 jobs:
   package:
     name: ${{ matrix.label }}
-    if: github.ref == 'refs/heads/calculator-desktop' && (github.event_name == 'push' || inputs.source_branch == 'calculator-desktop')
+    if: github.ref == 'refs/heads/calculator-desktop' && ((github.event_name == 'push' && !startsWith(github.event.head_commit.message, '[mac-release]')) || inputs.source_branch == 'calculator-desktop')
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -158,7 +158,7 @@ jobs:
           if-no-files-found: error
 
   macos:
-    if: github.ref == 'refs/heads/calculator-desktop' && github.event_name == 'workflow_dispatch' && inputs.source_branch == 'calculator-desktop'
+    if: github.ref == 'refs/heads/calculator-desktop' && ((github.event_name == 'workflow_dispatch' && inputs.source_branch == 'calculator-desktop') || (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[mac-release]')))
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -188,6 +188,8 @@ jobs:
             echo "::error::Missing signing inputs: ${missing[*]}. No DMG exported."
             exit 1
           fi
+          [[ "$SIGNING_IDENTITY" == "Developer ID Application: "*" ($TEAM_ID)" ]] || { echo "::error::Check APPLE_SIGNING_IDENTITY and APPLE_TEAM_ID"; exit 1; }
+          printf '%s' "$P12_DATA" | tr -d '[:space:]' | base64 -D >/dev/null 2>&1 || { echo "::error::Invalid APPLE_CERTIFICATE Base64"; exit 1; }
       - name: Compile universal application
         run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
@@ -209,20 +211,41 @@ jobs:
           [[ "$SIGNING_IDENTITY" == "Developer ID Application: "*" ($TEAM_ID)" ]]
           chain="$RUNNER_TEMP/release.keychain-db"
           p12="$RUNNER_TEMP/signing.p12"
-          trap 'rm -f "$p12"; security delete-keychain "$chain" || true' EXIT
+          cleanup() {
+            rm -f "$p12"
+            if [[ -f "$chain" ]]; then
+              security delete-keychain "$chain" || exit 1
+            fi
+          }
+          trap cleanup EXIT
           umask 077
           pass=$(openssl rand -hex 32)
           security create-keychain -p "$pass" "$chain"
           security set-keychain-settings -lut 7200 "$chain"
           security unlock-keychain -p "$pass" "$chain"
           security list-keychains -d user -s "$chain" "$HOME/Library/Keychains/login.keychain-db"
-          printf '%s' "$P12_DATA" | base64 -D > "$p12"
-          security import "$p12" -k "$chain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          printf '%s' "$P12_DATA" | tr -d '[:space:]' | base64 -D > "$p12"
+          security import "$p12" -k "$chain" -P "$P12_PASSWORD" -T /usr/bin/codesign >/dev/null 2>&1 || {
+            echo "::error::Keychain import failed. Check APPLE_CERTIFICATE format and APPLE_CERTIFICATE_PASSWORD."
+            exit 1
+          }
           rm -f "$p12"
+          unset P12_DATA P12_PASSWORD
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pass" "$chain" >/dev/null
-          xcrun notarytool store-credentials calculator-notary --apple-id "$NOTARY_ACCOUNT" --team-id "$TEAM_ID" --password "$NOTARY_PASSWORD"
-          unset pass P12_DATA P12_PASSWORD NOTARY_ACCOUNT NOTARY_PASSWORD
+          security find-identity -v -p codesigning "$chain" | grep -Fq "\"$SIGNING_IDENTITY\"" || {
+            echo "::error::No trusted Developer ID matching APPLE_SIGNING_IDENTITY and APPLE_TEAM_ID in APPLE_CERTIFICATE"
+            exit 1
+          }
+          export NOTARY_KEYCHAIN="$chain"
+          xcrun notarytool store-credentials calculator-notary --keychain "$chain" --apple-id "$NOTARY_ACCOUNT" --team-id "$TEAM_ID" --password "$NOTARY_PASSWORD" >/dev/null 2>&1 || {
+            echo "::error::Notary credentials validation failed. Check APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID or Apple service availability."
+            exit 1
+          }
+          unset pass NOTARY_ACCOUNT NOTARY_PASSWORD
           bash scripts/release-mac.sh --compiled
+      - name: Verify temporary signing files removed
+        if: always()
+        run: test ! -e "$RUNNER_TEMP/release.keychain-db" && test ! -e "$RUNNER_TEMP/signing.p12"
       - uses: actions/upload-artifact@v4
         with:
           name: Calculator-Light-macos-universal
