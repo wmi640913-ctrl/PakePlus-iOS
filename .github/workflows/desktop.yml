@@ -208,7 +208,7 @@ jobs:
   macos:
     if: github.ref == 'refs/heads/calculator-desktop' && ((github.event_name == 'workflow_dispatch' && inputs.source_branch == 'calculator-desktop') || (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[mac-release]')))
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 320
     steps:
       - uses: actions/checkout@v4
         with:
@@ -270,7 +270,17 @@ jobs:
           NOTARY_PASSWORD="$(python3 -c 'import os,sys; sys.stdout.write(os.environ["NOTARY_PASSWORD"].strip())')"
           [[ -n "$NOTARY_PASSWORD" ]] || { echo "::error::Invalid APPLE_PASSWORD"; exit 1; }
           python3 scripts/check-apple.py
+      - name: Restore signed submission on rerun
+        id: restore
+        if: github.run_attempt > 1
+        uses: actions/cache/restore@v4
+        with:
+          path: notary-work
+          key: signed-mac-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            signed-mac-${{ github.run_id }}-
       - name: Compile universal application
+        if: steps.restore.outputs.cache-matched-key == ''
         run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           npm --prefix desktop run build:light -- --target universal-apple-darwin --bundles app
@@ -299,7 +309,7 @@ jobs:
           umask 077
           pass=$(openssl rand -hex 32)
           security create-keychain -p "$pass" "$chain"
-          security set-keychain-settings -lut 7200 "$chain"
+          security set-keychain-settings -lut 21000 "$chain"
           security unlock-keychain -p "$pass" "$chain"
           security list-keychains -d user -s "$chain" "$HOME/Library/Keychains/login.keychain-db"
           export NOTARY_KEYCHAIN="$chain"
@@ -317,11 +327,23 @@ jobs:
           }
           unset pass NOTARY_ACCOUNT NOTARY_PASSWORD
           bash scripts/release-mac.sh --compiled
+      - name: Retain signed bytes and submission IDs while Apple processes
+        if: always() && hashFiles('notary-work/*.id') != '' && hashFiles('release/Calculator-universal.dmg') == ''
+        uses: actions/cache/save@v4
+        with:
+          path: notary-work
+          key: signed-mac-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Verify temporary signing files removed
         if: always()
         run: |
           test ! -e "$RUNNER_TEMP/release.keychain-db"
           test -z "$(find "$RUNNER_TEMP" -maxdepth 1 -name 'identity-*' -print -quit)"
+      - name: Require Apple acceptance before export
+        run: |
+          if [[ ! -f release/Calculator-universal.dmg ]]; then
+            echo "::error::Apple still processing. Re-run this same run to resume the saved submission."
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: Calculator-Light-macos-universal

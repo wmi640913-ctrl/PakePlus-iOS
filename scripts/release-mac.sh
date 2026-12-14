@@ -21,6 +21,9 @@ rustup target add aarch64-apple-darwin x86_64-apple-darwin
 APPLE_SIGNING_IDENTITY="$identity" npm --prefix desktop run build:light -- --target universal-apple-darwin --bundles app
 fi
 app=desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/Calculator.app
+work="$out/submissions"
+if [[ "${1:-}" == --compiled ]]; then work="$PWD/notary-work"; fi
+mkdir -p "$work"
 verify_app() {
   codesign --verify --deep --strict --verbose=2 "$1"
   exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$1/Contents/Info.plist")
@@ -34,17 +37,43 @@ verify_app() {
   done
 }
 notarize() {
-  phase="notarization of ${2##*/}"
-  xcrun notarytool submit "$1" "${auth[@]}" --wait --output-format json > "$2" 2>/dev/null
-  status=$(plutil -extract status raw "$2")
-  [[ $status == Accepted ]] || { echo "::error::Apple did not accept ${2##*/}"; exit 1; }
-  echo "Apple Accepted: ${2##*/}"
+  local file="$1" kind="$2" id status result="$out/$2.json"
+  phase="submitting $kind"
+  if [[ ! -f "$work/$kind.id" ]]; then
+    xcrun notarytool submit "$file" "${auth[@]}" --output-format json > "$result" 2>/dev/null
+    id=$(plutil -extract id raw "$result")
+    [[ "$id" =~ ^[0-9a-fA-F-]{36}$ ]]
+    printf '%s\n' "$id" > "$work/$kind.id"
+    echo "::notice::Calculator notary $kind submitted"
+  fi
+  id=$(cat "$work/$kind.id")
+  [[ "$id" =~ ^[0-9a-fA-F-]{36}$ ]]
+  phase="waiting for Apple on $kind"
+  local deadline=$((SECONDS + 900))
+  while true; do
+    xcrun notarytool info "$id" "${auth[@]}" --output-format json > "$result" 2>/dev/null
+    status=$(plutil -extract status raw "$result")
+    case "$status" in
+      Accepted) echo "::notice::Calculator notary $kind Accepted"; return 0 ;;
+      "In Progress")
+        if (( SECONDS >= deadline )); then
+          echo "::notice::Calculator notary $kind In Progress"
+          if [[ -n "${GITHUB_ACTIONS:-}" ]]; then exit 0; fi
+        fi
+        sleep 45 ;;
+      *) echo "::error::Apple did not accept $kind"; exit 1 ;;
+    esac
+  done
 }
-codesign --force --options runtime --timestamp --sign "$identity" "$app"
+if [[ -f "$work/app.id" ]]; then
+  ditto -x -k "$work/Calculator.zip" "$out"
+  app="$out/Calculator.app"
+else
+  codesign --force --options runtime --timestamp --sign "$identity" "$app"
+  ditto -c -k --keepParent "$app" "$work/Calculator.zip"
+fi
 verify_app "$app"
-phase="creating app archive"
-ditto -c -k --keepParent "$app" "$out/Calculator.zip"
-notarize "$out/Calculator.zip" "$out/app.json"
+notarize "$work/Calculator.zip" app
 phase="stapling application"
 xcrun stapler staple "$app"
 xcrun stapler validate "$app"
@@ -52,10 +81,13 @@ phase="creating and signing DMG"
 mkdir "$out/stage" "$out/mount"
 ditto "$app" "$out/stage/Calculator.app"
 ln -s /Applications "$out/stage/Applications"
-dmg="$out/pending.dmg"
-hdiutil create -volname Calculator -srcfolder "$out/stage" -format UDZO "$dmg"
-codesign --timestamp --sign "$identity" "$dmg"
-notarize "$dmg" "$out/dmg.json"
+dmg="$work/pending.dmg"
+if [[ ! -f "$work/dmg.id" ]]; then
+  hdiutil create -volname Calculator -srcfolder "$out/stage" -format UDZO "$dmg"
+  codesign --timestamp --sign "$identity" "$dmg"
+fi
+codesign --verify --strict "$dmg"
+notarize "$dmg" dmg
 phase="stapling and verifying DMG"
 xcrun stapler staple "$dmg"
 xcrun stapler validate "$dmg"
