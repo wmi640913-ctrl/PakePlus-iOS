@@ -50,6 +50,9 @@ notarize() {
   [[ "$id" =~ ^[0-9a-fA-F-]{36}$ ]]
   phase="waiting for Apple on $kind"
   local deadline=$((SECONDS + 900))
+  if [[ -n "${GITHUB_ACTIONS:-}" && -f "$work/$kind.id" && "${restored:-}" == yes ]]; then
+    deadline=$SECONDS
+  fi
   while true; do
     xcrun notarytool info "$id" "${auth[@]}" --output-format json > "$result" 2>/dev/null
     status=$(plutil -extract status raw "$result")
@@ -58,7 +61,10 @@ notarize() {
       "In Progress")
         if (( SECONDS >= deadline )); then
           echo "::notice::Calculator notary $kind In Progress"
-          if [[ -n "${GITHUB_ACTIONS:-}" ]]; then exit 0; fi
+          if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+            echo "pending=$kind" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
         fi
         sleep 45 ;;
       *) echo "::error::Apple did not accept $kind"; exit 1 ;;
@@ -66,6 +72,7 @@ notarize() {
   done
 }
 if [[ -f "$work/app.id" ]]; then
+  restored=yes
   ditto -x -k "$work/Calculator.zip" "$out"
   app="$out/Calculator.app"
 else
@@ -83,6 +90,7 @@ ditto "$app" "$out/stage/Calculator.app"
 ln -s /Applications "$out/stage/Applications"
 dmg="$work/pending.dmg"
 if [[ ! -f "$work/dmg.id" ]]; then
+  restored=no
   hdiutil create -volname Calculator -srcfolder "$out/stage" -format UDZO "$dmg"
   codesign --timestamp --sign "$identity" "$dmg"
 fi
@@ -107,6 +115,7 @@ shasum -a 256 "$out/Calculator-universal.dmg"
 if [[ "${1:-}" == --compiled ]]; then
   mkdir release
   cp "$out/Calculator-universal.dmg" release/
+  echo 'verified=true' >> "$GITHUB_OUTPUT"
   echo "::notice::Verified Universal DMG bytes=$(stat -f %z "$out/Calculator-universal.dmg") SHA256=$(shasum -a 256 "$out/Calculator-universal.dmg" | cut -d ' ' -f1)"
   echo "APP and DMG accepted, stapled and verified by Gatekeeper" >> "$GITHUB_STEP_SUMMARY"
 fi

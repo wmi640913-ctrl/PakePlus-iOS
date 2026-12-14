@@ -7,6 +7,10 @@ on:
     paths: [".github/workflows/desktop.yml"]
   workflow_dispatch:
     inputs:
+      resume_run:
+        description: Optional numeric run ID of an existing signed macOS submission
+        type: string
+        default: ''
       mac_only:
         description: Build only the universal macOS installer
         default: false
@@ -274,17 +278,29 @@ jobs:
           NOTARY_PASSWORD="$(python3 -c 'import os,sys; sys.stdout.write(os.environ["NOTARY_PASSWORD"].strip())')"
           [[ -n "$NOTARY_PASSWORD" ]] || { echo "::error::Invalid APPLE_PASSWORD"; exit 1; }
           python3 scripts/check-apple.py
+      - name: Validate resume request
+        if: inputs.resume_run != ''
+        env:
+          SOURCE_RUN: ${{ inputs.resume_run }}
+        run: '[[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]'
       - name: Restore signed submission on rerun
         id: restore
-        if: github.run_attempt > 1
+        if: github.run_attempt > 1 || inputs.resume_run != ''
         uses: actions/cache/restore@v4
         with:
           path: notary-work
           key: signed-mac-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             signed-mac-${{ github.run_id }}-
+            signed-mac-${{ inputs.resume_run || github.run_id }}-
+          fail-on-cache-miss: true
+      - name: Verify saved submission is complete
+        if: github.run_attempt > 1 || inputs.resume_run != ''
+        run: |
+          test -s notary-work/app.id && test -s notary-work/Calculator.zip || exit 1
+          if [[ -e notary-work/dmg.id ]]; then test -s notary-work/pending.dmg; fi
       - name: Compile universal application
-        if: steps.restore.outputs.cache-matched-key == ''
+        if: github.run_attempt == 1 && inputs.resume_run == ''
         run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           npm --prefix desktop run build:light -- --target universal-apple-darwin --bundles app
@@ -293,6 +309,7 @@ jobs:
           lipo "$app/Contents/MacOS/$exe" -verify_arch arm64 x86_64
           echo 'Universal APP compiled. No release until signing and notarization succeed.' >> "$GITHUB_STEP_SUMMARY"
       - name: Sign and notarize on macOS
+        id: sign
         env:
           P12_DATA: ${{ secrets.APPLE_CERTIFICATE }}
           P12_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -342,13 +359,23 @@ jobs:
         run: |
           test ! -e "$RUNNER_TEMP/release.keychain-db"
           test -z "$(find "$RUNNER_TEMP" -maxdepth 1 -name 'identity-*' -print -quit)"
-      - name: Require Apple acceptance before export
+      - name: Record pending Apple decision
+        if: steps.sign.outputs.pending != ''
+        env:
+          KIND: ${{ steps.sign.outputs.pending }}
         run: |
-          if [[ ! -f release/Calculator-universal.dmg ]]; then
-            echo "::error::Apple still processing. Re-run this same run to resume the saved submission."
-            exit 1
-          fi
+          test -s "notary-work/$KIND.id"
+          echo "### Awaiting Apple ($KIND) — no DMG released" >> "$GITHUB_STEP_SUMMARY"
+          echo "Re-run this workflow run to check the saved submission." >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::Calculator notary $KIND pending; no release artifact"
+      - name: Require verified DMG before export
+        if: steps.sign.outputs.verified == 'true'
+        run: test -s release/Calculator-universal.dmg
+      - name: Reject unexpected signing result
+        if: steps.sign.outputs.pending == '' && steps.sign.outputs.verified != 'true'
+        run: exit 1
       - uses: actions/upload-artifact@v4
+        if: steps.sign.outputs.verified == 'true' && steps.sign.outputs.pending == ''
         with:
           name: Calculator-Light-macos-universal
           path: release/Calculator-universal.dmg
