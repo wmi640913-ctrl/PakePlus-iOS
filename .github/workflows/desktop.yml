@@ -7,6 +7,10 @@ on:
     paths: [".github/workflows/desktop.yml"]
   workflow_dispatch:
     inputs:
+      mac_only:
+        description: Build only the universal macOS installer
+        default: false
+        type: boolean
       source_branch:
         description: Branch containing the desktop app and shared calculator source
         default: calculator-desktop
@@ -19,7 +23,7 @@ permissions:
 jobs:
   package:
     name: ${{ matrix.label }}
-    if: github.ref == 'refs/heads/calculator-desktop' && ((github.event_name == 'push' && !startsWith(github.event.head_commit.message, '[mac-release]') && !startsWith(github.event.head_commit.message, '[mac-status]')) || inputs.source_branch == 'calculator-desktop')
+    if: github.ref == 'refs/heads/calculator-desktop' && ((github.event_name == 'push' && !startsWith(github.event.head_commit.message, '[mac-release]') && !startsWith(github.event.head_commit.message, '[mac-status]') && !startsWith(github.event.head_commit.message, '[mac-config]')) || (inputs.source_branch == 'calculator-desktop' && !inputs.mac_only))
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
