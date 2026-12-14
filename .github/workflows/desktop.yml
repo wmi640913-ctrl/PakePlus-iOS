@@ -1,5 +1,6 @@
 ﻿name: Build Calculator desktop
 
+run-name: ${{ startsWith(github.event.head_commit.message, '[mac-status]') && 'Check Apple notarization status' || github.event.head_commit.message || 'Build Calculator desktop' }}
 on:
   push:
     branches: [calculator-desktop]
@@ -187,7 +188,10 @@ jobs:
               if status not in ('In Progress','Accepted','Rejected','Invalid'):
                   status = 'unknown'
               date = datetime.datetime.fromisoformat(record['createdDate'].replace('Z','+00:00'))
-              print(f'::notice::Calculator notary {name}: {status} at {date.isoformat()}')
+              checked = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
+              print(f'::notice::Calculator notary {name}: {status}; submitted {date.isoformat()}; checked {checked}')
+              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+                  print(f'{name} - **{status}** (checked {checked})', file=summary)
               if status in ('Rejected', 'Invalid'):
                   log = read('log', item['id'])
                   code = str(log.get('statusCode', ''))
