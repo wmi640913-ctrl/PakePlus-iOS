@@ -188,6 +188,14 @@ jobs:
                   status = 'unknown'
               date = datetime.datetime.fromisoformat(record['createdDate'].replace('Z','+00:00'))
               print(f'::notice::Calculator notary {name}: {status} at {date.isoformat()}')
+              if status in ('Rejected', 'Invalid'):
+                  log = read('log', item['id'])
+                  code = str(log.get('statusCode', ''))
+                  print('::notice::Calculator notary status code ' + (code if code.isdigit() else 'unknown'))
+                  for issue in (log.get('issues') or [])[:10]:
+                      msg = issue.get('message', '').lower()
+                      category = next((k for k in ('signature', 'timestamp', 'hardened runtime', 'certificate', 'malware', 'sdk', 'entitlement') if k in msg), 'other')
+                      print('::notice::Calculator notary issue ' + category)
               seen.add(name)
           if not seen:
               print('::notice::Calculator notary no matching submissions')
