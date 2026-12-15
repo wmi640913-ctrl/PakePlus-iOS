@@ -204,7 +204,14 @@ jobs:
                   log = read('log', item['id'])
                   code = str(log.get('statusCode', ''))
                   print('::notice::Calculator notary status code ' + (code if code.isdigit() else 'unknown'))
+                  def report(message):
+                      safe = ' '.join(str(message).split()).replace('::', ': ')[:400]
+                      print('Apple report - ' + safe)
+                      with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+                          print('    ' + safe, file=summary)
+                  report(code + ' ' + str(log.get('statusSummary', '')))
                   for issue in (log.get('issues') or [])[:10]:
+                      report(issue.get('message', ''))
                       msg = issue.get('message', '').lower()
                       category = next((k for k in ('signature', 'timestamp', 'hardened runtime', 'certificate', 'malware', 'sdk', 'entitlement') if k in msg), 'other')
                       print('::notice::Calculator notary issue ' + category)
