@@ -36,6 +36,7 @@ verify_app() {
     grep -q '^Timestamp=' <<< "$details"
   done
 }
+deadline=$((SECONDS + 7200))
 notarize() {
   local file="$1" kind="$2" id status result="$out/$2.json"
   phase="submitting $kind"
@@ -49,12 +50,15 @@ notarize() {
   id=$(cat "$work/$kind.id")
   [[ "$id" =~ ^[0-9a-fA-F-]{36}$ ]]
   phase="waiting for Apple on $kind"
-  local deadline=$((SECONDS + 900))
-  if [[ -n "${GITHUB_ACTIONS:-}" && -f "$work/$kind.id" && "${restored:-}" == yes ]]; then
-    deadline=$SECONDS
-  fi
+  local failures=0
   while true; do
-    xcrun notarytool info "$id" "${auth[@]}" --output-format json > "$result" 2>/dev/null
+    if ! xcrun notarytool info "$id" "${auth[@]}" --output-format json > "$result" 2>/dev/null; then
+      failures=$((failures + 1))
+      if (( failures >= 4 )); then echo "::error::Cannot read Apple status for $kind"; exit 1; fi
+      sleep 30
+      continue
+    fi
+    failures=0
     status=$(plutil -extract status raw "$result")
     case "$status" in
       Accepted) echo "::notice::Calculator notary $kind Accepted"; return 0 ;;
@@ -66,13 +70,13 @@ notarize() {
             exit 0
           fi
         fi
-        sleep 45 ;;
+        echo "Apple processing $kind, checking again in 60 seconds"
+        sleep 60 ;;
       *) echo "::error::Apple did not accept $kind"; exit 1 ;;
     esac
   done
 }
 if [[ -f "$work/app.id" ]]; then
-  restored=yes
   ditto -x -k "$work/Calculator.zip" "$out"
   app="$out/Calculator.app"
 else
@@ -90,7 +94,6 @@ ditto "$app" "$out/stage/Calculator.app"
 ln -s /Applications "$out/stage/Applications"
 dmg="$work/pending.dmg"
 if [[ ! -f "$work/dmg.id" ]]; then
-  restored=no
   hdiutil create -volname Calculator -srcfolder "$out/stage" -format UDZO "$dmg"
   codesign --timestamp --sign "$identity" "$dmg"
 fi

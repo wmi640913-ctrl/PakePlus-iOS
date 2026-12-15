@@ -13,7 +13,7 @@ on:
         default: ''
       mac_only:
         description: Build only the universal macOS installer
-        default: false
+        default: true
         type: boolean
       source_branch:
         description: Branch containing the desktop app and shared calculator source
@@ -168,7 +168,7 @@ jobs:
 
   notary-status:
     if: github.ref == 'refs/heads/calculator-desktop' && github.event_name == 'push' && startsWith(github.event.head_commit.message, '[mac-status]')
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 5
     steps:
       - name: Read Calculator notarization status without uploading
@@ -215,8 +215,10 @@ jobs:
 
   macos:
     if: github.ref == 'refs/heads/calculator-desktop' && ((github.event_name == 'workflow_dispatch' && inputs.source_branch == 'calculator-desktop') || (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[mac-release]')))
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 320
+    env:
+      RESUME_RUN: ${{ inputs.resume_run }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -279,28 +281,27 @@ jobs:
           [[ -n "$NOTARY_PASSWORD" ]] || { echo "::error::Invalid APPLE_PASSWORD"; exit 1; }
           python3 scripts/check-apple.py
       - name: Validate resume request
-        if: inputs.resume_run != ''
+        if: env.RESUME_RUN != ''
         env:
-          SOURCE_RUN: ${{ inputs.resume_run }}
+          SOURCE_RUN: ${{ env.RESUME_RUN }}
         run: '[[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]'
       - name: Restore signed submission on rerun
         id: restore
-        if: github.run_attempt > 1 || inputs.resume_run != ''
         uses: actions/cache/restore@v4
         with:
           path: notary-work
           key: signed-mac-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             signed-mac-${{ github.run_id }}-
-            signed-mac-${{ inputs.resume_run || github.run_id }}-
-          fail-on-cache-miss: true
+            signed-mac-${{ env.RESUME_RUN || github.run_id }}-
+          fail-on-cache-miss: ${{ env.RESUME_RUN != '' }}
       - name: Verify saved submission is complete
-        if: github.run_attempt > 1 || inputs.resume_run != ''
+        if: steps.restore.outputs.cache-matched-key != ''
         run: |
           test -s notary-work/app.id && test -s notary-work/Calculator.zip || exit 1
           if [[ -e notary-work/dmg.id ]]; then test -s notary-work/pending.dmg; fi
       - name: Compile universal application
-        if: github.run_attempt == 1 && inputs.resume_run == ''
+        if: steps.restore.outputs.cache-matched-key == ''
         run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           npm --prefix desktop run build:light -- --target universal-apple-darwin --bundles app
