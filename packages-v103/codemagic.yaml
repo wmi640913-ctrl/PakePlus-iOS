@@ -52,7 +52,8 @@ workflows:
           /usr/bin/unzip -p build/计算器.ipa Payload/App.app/capacitor.config.json | node -e '
             const config = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
             if (config.plugins?.SystemBars?.style !== "DARK" || config.ios?.backgroundColor !== "#000000" ||
-                config.ios?.contentInset !== "never" || config.server?.url) {
+                config.ios?.contentInset !== "never" || config.server?.url ||
+                !["xn--m7r743bq2n7wdv1sxqv.co","mgmjsq.co","yhjsq.co"].every(host => config.server?.allowNavigation?.includes(host))) {
               throw new Error("Unexpected status bar or WebView configuration in 计算器.ipa");
             }
           '
