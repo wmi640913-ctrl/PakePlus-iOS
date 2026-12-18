@@ -14,7 +14,7 @@ defaults:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -44,11 +44,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            bundle: nsis
-            ext: exe
-            target: x86_64-pc-windows-msvc
-          - os: macos-latest
+          - os: macos-15
             bundle: dmg
             ext: dmg
             target: universal-apple-darwin
@@ -97,7 +93,7 @@ jobs:
           cd output-v103
           echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > checks.txt
           echo "iOS $IOS_RESULT desktop $DESKTOP_RESULT" >> checks.txt
-          for ext in ipa exe dmg; do
+          for ext in ipa dmg; do
             file=$(find . -type f -name "*.$ext" -print -quit)
             if [ -n "$file" ]; then
               mv "$file" "计算器-1.0.3.$ext"
