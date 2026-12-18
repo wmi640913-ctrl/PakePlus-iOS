@@ -1,0 +1,3 @@
+https://github.com/wmi640913-ctrl/PakePlus-iOS/actions/runs/50262118867
+iOS success desktop skipped
+79203df8d3601284cac6360ac744ebc9627e2ffb49a03dd67714cc93a5aa8c98  计算器-1.0.4.ipa
