@@ -1,0 +1,5 @@
+https://github.com/wmi640913-ctrl/PakePlus-iOS/actions/runs/50242985669
+iOS success desktop success
+6921dbb466ac46b666805ed09021a92f9d7b7188b0f807c614355e51019699a3  Calculator-1.0.3.ipa
+68ad76a55c54b6a36290f7aafe8f44fa5c2cf0d04bd0ee0e57018e8406626df8  Calculator-1.0.3.exe
+1884b9aedc6d12c3412af1962b171a7f79a333adf1ffe85e338e1733075ab036  Calculator-1.0.3.dmg
