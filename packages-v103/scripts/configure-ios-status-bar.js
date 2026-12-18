@@ -9,23 +9,15 @@ let plist = fs.readFileSync(plistPath, 'utf8');
 
 // Capacitor 8's SwiftPM template creates the active window in SceneDelegate.
 const generatedController = 'window?.rootViewController = CAPBridgeViewController()';
-const calculatorController = 'window?.rootViewController = CalculatorBridgeViewController()';
+const calculatorController = 'window?.rootViewController = CalculatorViewController()';
 if (scene.includes(generatedController)) {
   scene = scene.replace('import Capacitor', 'import Capacitor\nimport WebKit');
   scene = scene.replace(generatedController, `window?.backgroundColor = .black
         ${calculatorController}`);
-  scene = `${scene.trimEnd()}
-
-private final class CalculatorBridgeViewController: CAPBridgeViewController {
-    override func capacitorDidLoad() {
-        super.capacitorDidLoad()
-        webView?.underPageBackgroundColor = .black
-    }
-}
-`;
+  scene += '\n' + fs.readFileSync(path.join(__dirname, 'CalculatorViewController.swift'), 'utf8');
 }
 if (!scene.includes(calculatorController) || !scene.includes('window?.backgroundColor = .black') ||
-    !scene.includes('webView?.underPageBackgroundColor = .black')) {
+    !scene.includes('browser.underPageBackgroundColor = .black')) {
   throw new Error('Unsupported Capacitor SceneDelegate template. Check how the app creates its window and WebView.');
 }
 
