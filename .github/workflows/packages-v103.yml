@@ -1,4 +1,4 @@
-name: Calculator IPA EXE DMG
+name: 计算器 IPA EXE DMG
 
 on:
   push:
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Build and verify unsigned Calculator IPA
+      - name: Build and verify unsigned 计算器 IPA
         shell: bash
         run: |
           ruby -ryaml -e '
@@ -35,8 +35,8 @@ jobs:
           '
       - uses: actions/upload-artifact@v4
         with:
-          name: Calculator-1.0.3-iOS
-          path: packages-v103/build/Calculator.ipa
+          name: 计算器-1.0.3-iOS
+          path: packages-v103/build/计算器.ipa
           if-no-files-found: error
 
   desktop:
@@ -69,7 +69,7 @@ jobs:
           npx --yes @tauri-apps/cli@2 build --target ${{ matrix.target }} --bundles ${{ matrix.bundle }}
       - uses: actions/upload-artifact@v4
         with:
-          name: Calculator-1.0.3-${{ matrix.ext }}
+          name: 计算器-1.0.3-${{ matrix.ext }}
           path: packages-v103/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.bundle }}/*.${{ matrix.ext }}
           if-no-files-found: error
 
@@ -83,7 +83,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: Calculator-1.0.3-*
+          pattern: 计算器-1.0.3-*
           path: output-v103
           merge-multiple: true
       - name: Store artifacts on a unique branch
@@ -100,10 +100,10 @@ jobs:
           for ext in ipa exe dmg; do
             file=$(find . -type f -name "*.$ext" -print -quit)
             if [ -n "$file" ]; then
-              mv "$file" "Calculator-1.0.3.$ext"
-              sha256sum "Calculator-1.0.3.$ext" >> checks.txt
+              mv "$file" "计算器-1.0.3.$ext"
+              sha256sum "计算器-1.0.3.$ext" >> checks.txt
             fi
           done
           git add -f .
-          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Calculator 1.0.3 packages run $GITHUB_RUN_ID"
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "计算器 1.0.3 packages run $GITHUB_RUN_ID"
           git push origin "HEAD:refs/heads/calculator-files-v103-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"

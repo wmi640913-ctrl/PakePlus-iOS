@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.jisuanqi.webapp',
-  appName: 'Calculator',
+  appName: '计算器',
   webDir: 'www',
   backgroundColor: '#000000',
   ios: {
