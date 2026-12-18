@@ -1,7 +1,6 @@
 private final class CalculatorViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
     private let browser = WKWebView(frame: .zero)
     private let bar = UIToolbar()
-    private let address = UIBarButtonItem(title: "", style: .plain, target: nil, action: nil)
     private var top: NSLayoutConstraint!
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
 
@@ -14,7 +13,7 @@ private final class CalculatorViewController: UIViewController, WKNavigationDele
         browser.uiDelegate = self
         browser.allowsBackForwardNavigationGestures = true
         let close = UIBarButtonItem(barButtonSystemItem: .close, target: self, action: #selector(home))
-        bar.items = [close, UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil), address]
+        bar.items = [close]
         for item in [bar, browser] as [UIView] {
             item.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(item)
@@ -40,7 +39,6 @@ private final class CalculatorViewController: UIViewController, WKNavigationDele
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         let local = webView.url?.isFileURL == true
         bar.isHidden = local
-        address.title = webView.url?.host
         top?.isActive = false
         top = browser.topAnchor.constraint(equalTo: local ? view.topAnchor : bar.bottomAnchor)
         top.isActive = true
