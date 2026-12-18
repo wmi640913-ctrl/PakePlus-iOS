@@ -1,17 +1,11 @@
 /* Only the requested redirect codes are configured here. */
 const redirectMap = {
-  "6": "https://yljsq.yljsq.org",
-  "12": "https://yljsq.yljsq.org",
-  "8": "https://mgmjsq.mgmjsq.org",
-  "16": "https://mgmjsq.mgmjsq.org",
-  "88": "https://xpjjsq.xpjjsq.org",
-  "176": "https://xpjjsq.xpjjsq.org",
-  "8890": "https://yhjsq.yhjsq.org",
-  "17780": "https://yhjsq.yhjsq.org",
-  "8776": "https://yhjsq.yhjsq.org",
-  "17552": "https://yhjsq.yhjsq.org",
-  "678": "https://wnsjsq.wnsjsq.org",
-  "1356": "https://wnsjsq.wnsjsq.org"
+  "8": "https://mgmjsq.co",
+  "16": "https://mgmjsq.co",
+  "4": "https://美高梅计算器.co",
+  "2": "https://美高梅计算器.co",
+  "15": "https://yhjsq.co",
+  "30": "https://yhjsq.co"
 };
 const redirectConfig = { enabled: true, delayMs: 0 };
 

@@ -1,0 +1,109 @@
+name: Calculator IPA EXE DMG
+
+on:
+  push:
+    branches: [calculator-packages-20261218-v103]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: packages-v103
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build and verify unsigned Calculator IPA
+        shell: bash
+        run: |
+          ruby -ryaml -e '
+            workflow = YAML.safe_load(File.read("codemagic.yaml")).fetch("workflows").fetch("calculator-ios-unsigned")
+            ENV.update(workflow.fetch("environment").fetch("vars"))
+            workflow.fetch("scripts").each do |step|
+              puts step.fetch("name")
+              $stdout.flush
+              abort "Build step failed" unless system("bash", "-euo", "pipefail", "-c", step.fetch("script"))
+            end
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Calculator-1.0.3-iOS
+          path: packages-v103/build/Calculator.ipa
+          if-no-files-found: error
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            bundle: nsis
+            ext: exe
+            target: x86_64-pc-windows-msvc
+          - os: macos-latest
+            bundle: dmg
+            ext: dmg
+            target: universal-apple-darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - if: runner.os == 'macOS'
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - run: node scripts/prepare-web.js
+      - working-directory: packages-v103/desktop
+        shell: bash
+        run: |
+          cp -R ../www .
+          npx --yes @tauri-apps/cli@2 icon ../app-icon.png
+          npx --yes @tauri-apps/cli@2 build --target ${{ matrix.target }} --bundles ${{ matrix.bundle }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Calculator-1.0.3-${{ matrix.ext }}
+          path: packages-v103/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.bundle }}/*.${{ matrix.ext }}
+          if-no-files-found: error
+
+  collect:
+    if: always() && github.ref == 'refs/heads/calculator-packages-20261218-v103'
+    needs: [build, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Calculator-1.0.3-*
+          path: output-v103
+          merge-multiple: true
+      - name: Store artifacts on a unique branch
+        working-directory: .
+        env:
+          IOS_RESULT: ${{ needs.build.result }}
+          DESKTOP_RESULT: ${{ needs.desktop.result }}
+        run: |
+          set -eu
+          mkdir -p output-v103
+          cd output-v103
+          echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > checks.txt
+          echo "iOS $IOS_RESULT desktop $DESKTOP_RESULT" >> checks.txt
+          for ext in ipa exe dmg; do
+            file=$(find . -type f -name "*.$ext" -print -quit)
+            if [ -n "$file" ]; then
+              mv "$file" "Calculator-1.0.3.$ext"
+              sha256sum "Calculator-1.0.3.$ext" >> checks.txt
+            fi
+          done
+          git add -f .
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Calculator 1.0.3 packages run $GITHUB_RUN_ID"
+          git push origin "HEAD:refs/heads/calculator-files-v103-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
