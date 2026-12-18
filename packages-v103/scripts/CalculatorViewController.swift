@@ -35,6 +35,15 @@ private final class CalculatorViewController: UIViewController, WKNavigationDele
         home()
     }
 
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        let failure = error as NSError
+        guard failure.domain == NSURLErrorDomain, failure.code != NSURLErrorCancelled,
+              presentedViewController == nil else { return }
+        let alert = UIAlertController(title: "页面加载失败", message: failure.localizedDescription, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "确定", style: .default))
+        present(alert, animated: true)
+    }
+
     private func home() {
         guard let page = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "public") else { return }
         browser.stopLoading()

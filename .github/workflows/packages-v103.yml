@@ -35,7 +35,7 @@ jobs:
           '
       - uses: actions/upload-artifact@v4
         with:
-          name: 计算器-1.0.8-iOS
+          name: 计算器-1.0.9-iOS
           path: packages-v103/build/计算器.ipa
           if-no-files-found: error
 
@@ -69,7 +69,7 @@ jobs:
           npx --yes @tauri-apps/cli@2 build --target ${{ matrix.target }} --bundles ${{ matrix.bundle }}
       - uses: actions/upload-artifact@v4
         with:
-          name: 计算器-1.0.8-${{ matrix.ext }}
+          name: 计算器-1.0.9-${{ matrix.ext }}
           path: packages-v103/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.bundle }}/*.${{ matrix.ext }}
           if-no-files-found: error
 
@@ -100,11 +100,11 @@ jobs:
           for ext in ipa exe dmg; do
             file=$(find . -type f -name "*.$ext" -print -quit)
             if [ -n "$file" ]; then
-              version=1.0.8
+              version=1.0.9
               mv "$file" "计算器-$version.$ext"
               sha256sum "计算器-$version.$ext" >> checks.txt
             fi
           done
           git add -f .
-          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "计算器 1.0.8 packages run $GITHUB_RUN_ID"
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "计算器 1.0.9 packages run $GITHUB_RUN_ID"
           git push origin "HEAD:refs/heads/calculator-files-v103-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"

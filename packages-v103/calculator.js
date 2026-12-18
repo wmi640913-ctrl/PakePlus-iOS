@@ -105,13 +105,16 @@
     document.querySelectorAll('[data-op]').forEach(b => b.classList.toggle('selected', !waiting && b.dataset.op === pending));
   }
   function current() { const n = Number(display); return Number.isFinite(n) ? n : 0; }
+  let explicitEntry = false;
   function pushDigit(d) {
+    explicitEntry = true;
     if (waiting || justEvaluated) { display = d; waiting = false; justEvaluated = false; }
     else if (display === '0') display = d;
     else if (display.replace('-', '').replace('.', '').length < 16) display += d;
     render();
   }
   function inputDecimal() {
+    explicitEntry = true;
     if (waiting || justEvaluated) { display = '0'; waiting = false; justEvaluated = false; }
     if (!display.includes('.')) display += '.';
     render();
@@ -124,7 +127,13 @@
     expression = operands.map((n,i)=>fmt(n)+(operators[i] ? ` ${operators[i]}` : '')).join(' ')+` ${op}`; render();
   }
   function equals() {
-    if (!pending || waiting) return;
+    if (!pending) {
+      if ((explicitEntry || justEvaluated) && Number.isFinite(Number(display)) && typeof handleCalculatedResult === 'function') {
+        handleCalculatedResult(Number(display));
+      }
+      return;
+    }
+    if (waiting) return;
     const nums=[...operands,current()], ops=[...operators,pending];
     try {
       const answer = evaluatePrecedence(nums,ops), formatted = fmt(answer);
@@ -134,7 +143,7 @@
       if (typeof handleCalculatedResult === 'function') handleCalculatedResult(answer);
     } catch { display = 'Error'; expression = ''; stored = null; pending = null; operands=[]; operators=[]; waiting = true; justEvaluated = true; render(); }
   }
-  function clearAll() { display='0'; stored=null; pending=null; operands=[]; operators=[]; waiting=false; expression=''; justEvaluated=false; render(); }
+  function clearAll() { explicitEntry=false; display='0'; stored=null; pending=null; operands=[]; operators=[]; waiting=false; expression=''; justEvaluated=false; render(); }
   function unary(action) {
     const x=current(), base=pending ? (operands.at(-1) ?? stored) : null;
     try {
@@ -148,8 +157,8 @@
     } catch(error) { display=error.message; waiting=false; justEvaluated=false; }
     render();
   }
-  function backspace() { if (waiting || justEvaluated) return; display = display.length<=1 || (display.length===2 && display[0]==='-') ? '0' : display.slice(0,-1); render(); }
-  function clearEntry() { display='0'; waiting=false; justEvaluated=false; render(); }
+  function backspace() { if (waiting || justEvaluated) return; if (display.length <= 1) explicitEntry=false; display = display.length<=1 || (display.length===2 && display[0]==='-') ? '0' : display.slice(0,-1); render(); }
+  function clearEntry() { explicitEntry=false; display='0'; waiting=false; justEvaluated=false; render(); }
   function renderHistory() {
     document.querySelector('.history-list').innerHTML = history.map((h,i)=>`<div class="history-item" data-history="${i}"><div class="equation">${escapeHtml(h.expression.replaceAll('.', ','))}</div><div class="answer">${escapeHtml(h.result.replaceAll('.', ','))}</div></div>`).join('') || '<div class="empty-history">No history yet</div>';
   }
