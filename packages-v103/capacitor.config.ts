@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: '计算器',
   webDir: 'www',
   backgroundColor: '#000000',
-  server: { allowNavigation: ["xn--m7r743bq2n7wdv1sxqv.co","美高梅计算器.co","*.xn--m7r743bq2n7wdv1sxqv.co","*.美高梅计算器.co","mgmjsq.co","*.mgmjsq.co","yhjsq.co","*.yhjsq.co"] },
+  server: { allowNavigation: ["leyou1jjq.leyou1jjq.com","leyou2jsq.leyou2jsq.com","kaiyuanjsq.kaiyuanjsq.com","mgm1jsq.mgm1jsq.com","mgm3jsq.mgm3jsq.com","amyhjsq.amyhjsq.com"] },
   ios: {
     backgroundColor: '#000000',
     contentInset: 'never',

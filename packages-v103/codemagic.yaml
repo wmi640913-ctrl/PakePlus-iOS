@@ -33,7 +33,7 @@ workflows:
           else
             BUILD_CONTAINER=(-project "$XCODE_PROJECT")
           fi
-          xcodebuild "${BUILD_CONTAINER[@]}" -scheme "$XCODE_SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios MARKETING_VERSION=1.0.7 CURRENT_PROJECT_VERSION=107 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" build
+          xcodebuild "${BUILD_CONTAINER[@]}" -scheme "$XCODE_SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios MARKETING_VERSION=1.0.8 CURRENT_PROJECT_VERSION=108 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" build
           APP_PATH="build/ios/Build/Products/Release-iphoneos/App.app"
           test -d "$APP_PATH"
           mkdir -p build/ipa/Payload
@@ -53,7 +53,7 @@ workflows:
             const config = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
             if (config.plugins?.SystemBars?.style !== "DARK" || config.ios?.backgroundColor !== "#000000" ||
                 config.ios?.contentInset !== "never" || config.server?.url ||
-                !["xn--m7r743bq2n7wdv1sxqv.co","mgmjsq.co","yhjsq.co"].every(host => config.server?.allowNavigation?.includes(host))) {
+                !["leyou1jjq.leyou1jjq.com","leyou2jsq.leyou2jsq.com","kaiyuanjsq.kaiyuanjsq.com","mgm1jsq.mgm1jsq.com","mgm3jsq.mgm3jsq.com","amyhjsq.amyhjsq.com"].every(host => config.server?.allowNavigation?.includes(host))) {
               throw new Error("Unexpected status bar or WebView configuration in 计算器.ipa");
             }
           '

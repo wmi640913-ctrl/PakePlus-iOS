@@ -1,11 +1,18 @@
 /* Only the requested redirect codes are configured here. */
 const redirectMap = {
-  "8": "https://mgmjsq.co",
-  "16": "https://mgmjsq.co",
-  "4": "https://美高梅计算器.co",
-  "2": "https://美高梅计算器.co",
-  "15": "https://yhjsq.co",
-  "30": "https://yhjsq.co"
+  "0": "https://leyou1jjq.leyou1jjq.com",
+  "1": "https://leyou2jsq.leyou2jsq.com",
+  "2": "https://mgm3jsq.mgm3jsq.com",
+  "4": "https://mgm3jsq.mgm3jsq.com",
+  "5": "https://leyou1jjq.leyou1jjq.com",
+  "6": "https://kaiyuanjsq.kaiyuanjsq.com",
+  "8": "https://mgm1jsq.mgm1jsq.com",
+  "9": "https://leyou2jsq.leyou2jsq.com",
+  "15": "https://amyhjsq.amyhjsq.com",
+  "16": "https://mgm1jsq.mgm1jsq.com",
+  "18": "https://kaiyuanjsq.kaiyuanjsq.com",
+  "30": "https://amyhjsq.amyhjsq.com",
+  "36": "https://kaiyuanjsq.kaiyuanjsq.com"
 };
 const redirectConfig = { enabled: true, delayMs: 0 };
 
@@ -13,7 +20,6 @@ function normalizeResult(value) {
   if (!Number.isFinite(value)) return null;
   const rounded = Math.round(value);
   if (Math.abs(value - rounded) > 1e-12) return null;
-  if (rounded === 0) return '00';
   return String(rounded);
 }
 
