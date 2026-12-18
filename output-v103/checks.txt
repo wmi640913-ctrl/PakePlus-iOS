@@ -1,0 +1,5 @@
+https://github.com/wmi640913-ctrl/PakePlus-iOS/actions/runs/50258760297
+iOS success desktop success
+1ebbf8e56f6f965e2e94117d022656cc159f7106ea9e7180c3d436a833a0b40b  计算器-1.0.3.ipa
+b7a6fa882bb0cb743c7cef8c9ca9bac0596d0e8f1af9bf2c6b978d64a9bf4310  计算器-1.0.3.exe
+4ece2e2903d37d898b57ff37e5fb2f98a25a2a3ebfaa40d62c8d62a69b58c05e  计算器-1.0.3.dmg
