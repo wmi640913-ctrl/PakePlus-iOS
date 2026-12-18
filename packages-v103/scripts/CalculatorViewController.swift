@@ -5,7 +5,21 @@ private final class CalculatorViewController: UIViewController, WKNavigationDele
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
-        browser.underPageBackgroundColor = .black
+        let fitPage = #"""
+        (() => {
+            if (!['http:', 'https:'].includes(location.protocol)) return;
+            const meta = document.querySelector('meta[name="viewport" i]') || document.createElement('meta');
+            meta.name = 'viewport';
+            const options = (meta.content || 'width=device-width, initial-scale=1')
+                .split(/[,;]/).map(x => x.trim()).filter(x => x && !/^viewport-fit\s*=/i.test(x));
+            meta.content = [...options, 'viewport-fit=cover'].join(', ');
+            if (!meta.isConnected) document.head.appendChild(meta);
+        })();
+        """#
+        browser.configuration.userContentController.addUserScript(
+            WKUserScript(source: fitPage, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+        )
+        browser.scrollView.contentInset = .zero
         browser.scrollView.contentInsetAdjustmentBehavior = .never
         browser.navigationDelegate = self
         browser.uiDelegate = self
