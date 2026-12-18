@@ -14,7 +14,7 @@ defaults:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -44,7 +44,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          - os: macos-26-intel
             bundle: dmg
             ext: dmg
             target: universal-apple-darwin
@@ -75,6 +75,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
+      checks: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -82,6 +84,19 @@ jobs:
           pattern: 计算器-1.0.3-*
           path: output-v103
           merge-multiple: true
+      - name: Collect job and runner diagnostics
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p output-v103
+          for run in 50248969406 "$GITHUB_RUN_ID"; do
+            route="repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs"
+            gh api "$route" --jq '.jobs[] | [.name,.conclusion,.runner_name, (.steps // [] | map(select(.conclusion=="failure") | .name))]' >> output-v103/diagnostics.txt || true
+            for id in $(gh api "$route" --jq '.jobs[].check_run_url | split("/")[-1]'); do
+              gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" --jq '.[] | select(.annotation_level=="failure") | .message' | head -c 2000 >> output-v103/diagnostics.txt || true
+            done
+          done
       - name: Store artifacts on a unique branch
         working-directory: .
         env:
