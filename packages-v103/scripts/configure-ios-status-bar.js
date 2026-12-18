@@ -17,7 +17,7 @@ if (scene.includes(generatedController)) {
   scene += '\n' + fs.readFileSync(path.join(__dirname, 'CalculatorViewController.swift'), 'utf8');
 }
 if (!scene.includes(calculatorController) || !scene.includes('window?.backgroundColor = .black') ||
-    !scene.includes('browser.underPageBackgroundColor = .black')) {
+    !scene.includes('browser.scrollView.contentInset = .zero')) {
   throw new Error('Unsupported Capacitor SceneDelegate template. Check how the app creates its window and WebView.');
 }
 
@@ -36,4 +36,4 @@ for (const [key, value] of [
 
 fs.writeFileSync(scenePath, scene);
 fs.writeFileSync(plistPath, plist);
-console.log('Configured a black iOS window and WebView backdrop with light status bar content.');
+console.log('Configured an edge-to-edge WebView with light status bar content.');
