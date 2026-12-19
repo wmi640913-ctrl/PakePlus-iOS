@@ -1,0 +1,45 @@
+name: Calculator APK
+on:
+  push:
+    branches: [calculator-android-109]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: android-calculator
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: |
+          node --check www/calculator.js
+          node --check www/redirects.js
+          npm init -y
+          npm install @capacitor/core@8 @capacitor/android@8 @capacitor/cli@8
+          npx cap init Calculator com.jisuanqi.calculator.test --web-dir www
+          npx cap add android
+          cd android
+          bash gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../Calculator-debug.apk
+          cd ..
+          for file in www/*; do
+            unzip -p Calculator-debug.apk "assets/public/$(basename "$file")" | cmp - "$file"
+          done
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify Calculator-debug.apk
+          sha256sum Calculator-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Calculator-APK
+          path: android-calculator/Calculator-debug.apk
+          if-no-files-found: error
